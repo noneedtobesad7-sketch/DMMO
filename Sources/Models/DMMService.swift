@@ -10,16 +10,16 @@ enum DMMService: String, CaseIterable, Identifiable, Hashable {
     var displayName: String {
         switch self {
         case .dmm:
-            return "DMM.com"
+            return "DMM TV"
         case .fanza:
-            return "FANZA"
+            return "FANZA动画"
         }
     }
 
     var homeURL: URL {
         switch self {
         case .dmm:
-            return URL(string: "https://www.dmm.com/")!
+            return URL(string: "https://tv.dmm.com/vod/")!
         case .fanza:
             return URL(string: "https://www.dmm.co.jp/")!
         }
@@ -40,7 +40,7 @@ enum DMMService: String, CaseIterable, Identifiable, Hashable {
     var libraryURL: URL {
         switch self {
         case .dmm:
-            return URL(string: "https://www.dmm.com/digital/-/mylibrary/=/page=1/")!
+            return URL(string: "https://tv.dmm.com/my/library/")!
         case .fanza:
             return URL(string: "https://video.dmm.co.jp/mylibrary/")!
         }

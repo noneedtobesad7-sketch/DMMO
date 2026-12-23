@@ -54,6 +54,7 @@ private struct DiscoveryFeedScreen: View {
     let refreshLabel: String
     let onRefresh: () -> Void
     let onOpen: (URL) -> Void
+    @State private var selectedService: DMMService = .fanza
 
     var body: some View {
         ScrollView {
@@ -65,6 +66,8 @@ private struct DiscoveryFeedScreen: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(Color.sectionBackground)
+
+                serviceTabs
 
                 content
             }
@@ -92,6 +95,34 @@ private struct DiscoveryFeedScreen: View {
         .appNavigationBar()
     }
 
+    private var serviceTabs: some View {
+        HStack(spacing: 0) {
+            ForEach(DMMService.allCases) { service in
+                Button {
+                    selectedService = service
+                } label: {
+                    VStack(spacing: 0) {
+                        Text(service.displayName)
+                            .font(.system(size: 17, weight: selectedService == service ? .semibold : .regular))
+                            .foregroundStyle(selectedService == service ? Color.appBlue : Color.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+
+                        Rectangle()
+                            .fill(selectedService == service ? Color.appBlue : Color.clear)
+                            .frame(height: 2)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color.appSeparator)
+                .frame(height: 0.5)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch state {
@@ -107,14 +138,15 @@ private struct DiscoveryFeedScreen: View {
             .padding(.top, 56)
 
         case .loaded(let items):
-            if items.isEmpty {
+            let visibleItems = items.filter { $0.sourceService == selectedService }
+            if visibleItems.isEmpty {
                 Text(L10n.t("暂时没有可显示的作品。"))
                     .font(.system(size: 15))
                     .foregroundStyle(Color.textSecondary)
                     .padding(.top, 48)
             } else {
                 LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
+                    ForEach(visibleItems) { item in
                         PurchasedRow(item: item, onOpenRemote: onOpen)
                         Rectangle()
                             .fill(Color.appSeparator)

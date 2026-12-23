@@ -120,7 +120,7 @@ final class DiscoveryStore: ObservableObject {
                 downloadSizesMB: [],
                 sourceURL: url,
                 thumbnailURL: thumbnailURL,
-                sourceService: nil,
+                sourceService: .fanza,
                 priceYen: record.priceYen,
                 hasMultiplePrices: record.hasMultiplePrices ?? false,
                 rank: kind == .ranking ? record.rank : nil

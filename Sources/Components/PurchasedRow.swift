@@ -63,7 +63,7 @@ struct PurchasedRow: View {
     @ViewBuilder
     private var thumbnail: some View {
         if let thumbnailURL = item.thumbnailURL {
-            RemoteThumbnailView(url: thumbnailURL, palette: item.palette)
+            RemoteThumbnailView(url: thumbnailURL, palette: item.palette, cropRightHalf: item.cropRightHalf)
                 .overlay(alignment: .topLeading) {
                     if let rank = item.rank {
                         Text(L10n.t("第\(rank)名", "\(rank)位"))

@@ -9,7 +9,7 @@ struct OfficialItemPage: Identifiable {
 struct PurchasedView: View {
     @EnvironmentObject private var store: LibraryStore
 
-    @State private var selectedCategory: MediaType = .video
+    @State private var selectedService: DMMService = .dmm
     @State private var selectedFilter: LibraryFilter = .all
     @State private var searchText = ""
     @State private var isSearching = false
@@ -20,7 +20,7 @@ struct PurchasedView: View {
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let filtered = store.items.filter { item in
-            guard item.mediaType == selectedCategory else { return false }
+            guard item.sourceService == selectedService else { return false }
 
             let matchesFilter: Bool
             switch selectedFilter {
@@ -155,7 +155,7 @@ struct PurchasedView: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(Color.appBlue)
-                Text(L10n.t("正在同时读取 DMM.com 与 FANZA 官方已购列表…"))
+                Text(L10n.t("正在同时读取 DMM TV 与 FANZA动画的官方已购列表…"))
                     .font(.system(size: 13))
                     .foregroundStyle(Color.textSecondary)
                 Spacer(minLength: 0)
@@ -166,8 +166,8 @@ struct PurchasedView: View {
 
         case .loaded(let dmmCount, let fanzaCount, let notice):
             let summary = L10n.t(
-                "已同时检查官方已购列表：DMM.com \(dmmCount) 件 · FANZA \(fanzaCount) 件。点击作品进入观看方式页，再从官方页面观看。",
-                "公式の購入済み一覧を同時に確認：DMM.com \(dmmCount)件・FANZA \(fanzaCount)件。作品をタップすると視聴方法ページを開き、そこから公式ページで視聴できます。"
+                "已同时检查官方已购列表：DMM TV \(dmmCount) 件 · FANZA动画 \(fanzaCount) 件。点击作品直接打开官方已购详情。",
+                "公式の購入済み一覧を同時に確認：DMM TV \(dmmCount)件・FANZA動画 \(fanzaCount)件。作品をタップすると公式の購入済み詳細を直接開きます。"
             )
             if let notice {
                 bannerRow(
@@ -252,19 +252,19 @@ struct PurchasedView: View {
 
     private var categoryTabs: some View {
         HStack(spacing: 0) {
-            ForEach(MediaType.allCases) { type in
+            ForEach(DMMService.allCases) { service in
                 Button {
-                    selectedCategory = type
+                    selectedService = service
                 } label: {
                     VStack(spacing: 0) {
-                        Text(type.displayName)
-                            .font(.system(size: 17, weight: selectedCategory == type ? .semibold : .regular))
-                            .foregroundStyle(selectedCategory == type ? Color.appBlue : Color.textSecondary)
+                        Text(service.displayName)
+                            .font(.system(size: 17, weight: selectedService == service ? .semibold : .regular))
+                            .foregroundStyle(selectedService == service ? Color.appBlue : Color.textSecondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
 
                         Rectangle()
-                            .fill(selectedCategory == type ? Color.appBlue : Color.clear)
+                            .fill(selectedService == service ? Color.appBlue : Color.clear)
                             .frame(height: 2)
                     }
                 }

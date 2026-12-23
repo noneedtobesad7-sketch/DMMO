@@ -263,7 +263,8 @@ final class LibraryStore: ObservableObject {
             downloadSizesMB: [],
             sourceURL: sourceURL,
             thumbnailURL: thumbnailURL,
-            sourceService: service
+            sourceService: service,
+            cropRightHalf: service == .fanza
         )
     }
 

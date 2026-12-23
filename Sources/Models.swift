@@ -69,6 +69,8 @@ struct PurchasedItem: Identifiable {
     var priceYen: Int? = nil
     var hasMultiplePrices: Bool = false
     var rank: Int? = nil
+    /// 仅 FANZA 已购的双面宽图需要取右半边；推荐、排行、DMM TV 的竖版正面图不裁。
+    var cropRightHalf: Bool = false
 
     var partCount: Int {
         max(downloadSizesMB.count, 1)
