@@ -29,7 +29,9 @@ final class LibraryPageLoader: NSObject {
     private var attempts = 0
     private var readValidJSON = false
     private var lastScriptErrorDescription: String?
-    private let maximumAttempts = 12
+    private let maximumAttempts = 8
+    private var candidateURLs: [URL] = []
+    private var candidateIndex = 0
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -46,6 +48,8 @@ final class LibraryPageLoader: NSObject {
 
         let newID = UUID()
         loadID = newID
+        candidateURLs = service.libraryURLs
+        candidateIndex = 0
         attempts = 0
         readValidJSON = false
         lastScriptErrorDescription = nil
@@ -56,9 +60,32 @@ final class LibraryPageLoader: NSObject {
             self.finish(.failure("读取 DMM 官方已购列表超时，请检查网络后重试。"))
         }
         timeoutWorkItem = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + 35, execute: timeout)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: timeout)
 
-        webView.load(URLRequest(url: service.libraryURL))
+        startCandidate(for: newID)
+    }
+
+    private func startCandidate(for id: UUID) {
+        guard loadID == id, completion != nil else { return }
+        guard candidateIndex < candidateURLs.count else {
+            finish(.success([]))
+            return
+        }
+        attempts = 0
+        readValidJSON = false
+        lastScriptErrorDescription = nil
+        webView.load(URLRequest(url: candidateURLs[candidateIndex]))
+    }
+
+    /// 一个候选路径为空或失败时，再试同一站点的下一条官方路径。
+    private func tryNextCandidate(after result: LibraryFetchResult, for id: UUID) {
+        guard loadID == id, completion != nil else { return }
+        candidateIndex += 1
+        if candidateIndex < candidateURLs.count {
+            startCandidate(for: id)
+        } else {
+            finish(result)
+        }
     }
 
     private func finish(_ result: LibraryFetchResult) {
@@ -66,6 +93,7 @@ final class LibraryPageLoader: NSObject {
         timeoutWorkItem = nil
         let callback = completion
         completion = nil
+        candidateURLs = []
         callback?(result)
     }
 
@@ -91,7 +119,12 @@ final class LibraryPageLoader: NSObject {
         guard loadID == id, completion != nil else { return }
 
         if let terminal = classify(webView.url) {
-            finish(terminal)
+            switch terminal {
+            case .notLoggedIn, .ageVerificationRequired:
+                finish(terminal)
+            default:
+                tryNextCandidate(after: terminal, for: id)
+            }
             return
         }
 
@@ -115,10 +148,10 @@ final class LibraryPageLoader: NSObject {
 
             if self.attempts >= self.maximumAttempts {
                 if self.readValidJSON {
-                    self.finish(.success([]))
+                    self.tryNextCandidate(after: .success([]), for: id)
                 } else {
                     let detail = self.lastScriptErrorDescription ?? "未能从官方页面取得数据。"
-                    self.finish(.failure("读取官方已购列表失败：\(detail)"))
+                    self.tryNextCandidate(after: .failure("读取官方已购列表失败：\(detail)"), for: id)
                 }
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -230,12 +263,12 @@ extension LibraryPageLoader: WKNavigationDelegate {
     ) {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
-        finish(.failure("无法打开官方已购列表：\(error.localizedDescription)"))
+        tryNextCandidate(after: .failure("无法打开官方已购列表：\(error.localizedDescription)"), for: loadID)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
-        finish(.failure("读取官方已购列表失败：\(error.localizedDescription)"))
+        tryNextCandidate(after: .failure("读取官方已购列表失败：\(error.localizedDescription)"), for: loadID)
     }
 }

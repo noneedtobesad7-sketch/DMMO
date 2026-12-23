@@ -15,6 +15,8 @@ enum LibrarySyncState: Equatable {
 final class LibraryStore: ObservableObject {
     @Published var items: [PurchasedItem]
     @Published private(set) var syncState: LibrarySyncState = .sample
+    /// 实际读出作品的那个官方站点，用于把设置里的站点选择同步过去。
+    @Published private(set) var resolvedService: DMMService?
 
     private let sampleItems: [PurchasedItem]
     private let loader = LibraryPageLoader()
@@ -94,57 +96,144 @@ final class LibraryStore: ObservableObject {
 
         loader.load(service: service) { [weak self] result in
             guard let self else { return }
-
-            switch result {
-            case .success(let records):
-                let mapped = records.enumerated().compactMap { index, record in
-                    self.makeOfficialItem(record, index: index, service: service)
-                }
-                if mapped.isEmpty {
-                    self.cachedOfficialItems = []
-                    self.cachedService = service
-                    self.items = []
-                    self.syncState = .empty(service)
-                } else {
-                    self.cachedOfficialItems = mapped
-                    self.cachedService = service
-                    self.items = mapped
-                    self.syncState = .official(service, mapped.count)
-                }
-
-            case .notLoggedIn:
-                self.cachedOfficialItems = []
-                self.cachedService = nil
-                self.items = self.sampleItems
-                if announceNotLoggedIn {
-                    self.syncState = .failure(service, "尚未登录或登录状态未生效，请在设置中重新登录 DMM 账号。")
-                } else {
-                    self.syncState = .sample
-                }
-
-            case .ageVerificationRequired:
-                self.showFailureKeepingCache(
-                    service: service,
-                    message: "需要先在官方网页完成年龄确认。请到设置点「打开 DMM 官方网页」，完成确认后返回并点「刷新已购列表」。"
-                )
-
-            case .unexpectedPage:
-                self.showFailureKeepingCache(
-                    service: service,
-                    message: "官方页面跳转到了未预期的位置，暂时无法读取已购列表。可先点「打开 DMM 官方网页」查看状态。"
-                )
-
-            case .failure(let message):
-                self.showFailureKeepingCache(service: service, message: message)
-            }
+            self.handlePrimary(
+                result,
+                requested: service,
+                announceNotLoggedIn: announceNotLoggedIn
+            )
         }
     }
 
+    /// 先读所选站点；若为空、需要登录/年龄确认或读取失败，自动再查另一个站点。
+    /// 这样从旧版默认 DMM.com 升级、或实际购买在 FANZA 时，不会误报“没有作品”。
+    private func handlePrimary(
+        _ result: LibraryFetchResult,
+        requested: DMMService,
+        announceNotLoggedIn: Bool
+    ) {
+        if case .success(let records) = result {
+            let mapped = mapRecords(records, service: requested)
+            if !mapped.isEmpty {
+                applyOfficial(mapped, service: requested)
+                return
+            }
+        }
+
+        let alternate = requested.other
+        syncState = .loading(alternate)
+        loader.load(service: alternate) { [weak self] alternateResult in
+            guard let self else { return }
+            self.handleAlternate(
+                alternateResult,
+                primary: result,
+                requested: requested,
+                alternate: alternate,
+                announceNotLoggedIn: announceNotLoggedIn
+            )
+        }
+    }
+
+    private func handleAlternate(
+        _ result: LibraryFetchResult,
+        primary: LibraryFetchResult,
+        requested: DMMService,
+        alternate: DMMService,
+        announceNotLoggedIn: Bool
+    ) {
+        switch result {
+        case .success(let records):
+            let mapped = mapRecords(records, service: alternate)
+            if !mapped.isEmpty {
+                applyOfficial(mapped, service: alternate)
+                return
+            }
+
+            cachedOfficialItems = []
+            cachedService = nil
+            resolvedService = nil
+            items = []
+            syncState = .failure(
+                alternate,
+                "\(summarize(primary, service: requested))；\(alternate.displayName) 官方已购列表也为空。请点「打开 DMM 官方网页」确认当前账号能看到已购作品。"
+            )
+
+        case .notLoggedIn:
+            if case .notLoggedIn = primary {
+                cachedOfficialItems = []
+                cachedService = nil
+                resolvedService = nil
+                items = sampleItems
+                if announceNotLoggedIn {
+                    syncState = .failure(
+                        requested,
+                        "尚未登录或登录状态未生效。请确认购买所在站点是 FANZA 还是 DMM.com，在设置选择该站点后重新登录 DMM 账号并刷新。"
+                    )
+                } else {
+                    syncState = .sample
+                }
+            } else {
+                showFailureKeepingCache(
+                    service: requested,
+                    message: "\(summarize(primary, service: requested))；\(alternate.displayName) 尚未登录或登录状态未生效。请确认购买所在站点，在设置切换后重新登录并刷新。"
+                )
+            }
+
+        case .ageVerificationRequired:
+            showFailureKeepingCache(
+                service: requested,
+                message: "\(summarize(primary, service: requested))。读取 \(alternate.displayName) 前还需要先完成年龄确认：请在设置把「官方站点」切换为 \(alternate.displayName)，点「打开 DMM 官方网页」完成确认，再返回点「刷新已购列表」。"
+            )
+
+        case .unexpectedPage:
+            showFailureKeepingCache(
+                service: requested,
+                message: "\(summarize(primary, service: requested))；\(alternate.displayName) 的官方页面跳转到了未预期的位置，暂时无法读取。"
+            )
+
+        case .failure(let message):
+            showFailureKeepingCache(
+                service: requested,
+                message: "\(summarize(primary, service: requested))；读取 \(alternate.displayName) 失败：\(message)"
+            )
+        }
+    }
+
+    private func summarize(_ result: LibraryFetchResult, service: DMMService) -> String {
+        switch result {
+        case .success:
+            return "\(service.displayName) 官方已购列表为空"
+        case .notLoggedIn:
+            return "\(service.displayName) 尚未登录或登录状态未生效"
+        case .ageVerificationRequired:
+            return "\(service.displayName) 需要先完成年龄确认"
+        case .unexpectedPage:
+            return "\(service.displayName) 的官方页面跳转到了未预期位置"
+        case .failure(let message):
+            return "读取 \(service.displayName) 失败：\(message)"
+        }
+    }
+
+    private func mapRecords(_ records: [DMMLibraryRecord], service: DMMService) -> [PurchasedItem] {
+        records.enumerated().compactMap { index, record in
+            makeOfficialItem(record, index: index, service: service)
+        }
+    }
+
+    private func applyOfficial(_ mapped: [PurchasedItem], service: DMMService) {
+        cachedOfficialItems = mapped
+        cachedService = service
+        resolvedService = service
+        items = mapped
+        syncState = .official(service, mapped.count)
+    }
+
     private func showFailureKeepingCache(service: DMMService, message: String) {
-        if cachedService == service && !cachedOfficialItems.isEmpty {
+        if !cachedOfficialItems.isEmpty {
             items = cachedOfficialItems
+            resolvedService = cachedService
         } else {
             items = sampleItems
+            resolvedService = nil
         }
         syncState = .failure(service, message)
     }

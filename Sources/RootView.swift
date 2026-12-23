@@ -3,10 +3,10 @@ import SwiftUI
 struct RootView: View {
     @StateObject private var store = LibraryStore()
     @State private var selectedTab: AppTab = .purchased
-    @AppStorage("selectedService") private var selectedServiceRaw = "dmm"
+    @AppStorage("selectedService") private var selectedServiceRaw = "fanza"
 
     private var selectedService: DMMService {
-        DMMService(rawValue: selectedServiceRaw) ?? .dmm
+        DMMService(rawValue: selectedServiceRaw) ?? .fanza
     }
 
     var body: some View {
@@ -40,8 +40,12 @@ struct RootView: View {
             store.prepare(service: selectedService)
         }
         .onChange(of: selectedServiceRaw) { _, newValue in
-            let service = DMMService(rawValue: newValue) ?? .dmm
+            let service = DMMService(rawValue: newValue) ?? .fanza
             store.prepare(service: service)
+        }
+        .onChange(of: store.resolvedService) { _, resolved in
+            guard let resolved, resolved.rawValue != selectedServiceRaw else { return }
+            selectedServiceRaw = resolved.rawValue
         }
     }
 }

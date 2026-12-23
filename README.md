@@ -4,7 +4,7 @@ DMMO 是一个面向个人自用的 iOS 27+ SwiftUI 应用：主界面保留 DMM
 
 ## 当前版本
 
-- 版本：0.2.1（build 3）
+- 版本：0.2.2（build 4）
 - Bundle ID：`com.noneedtobesad7.dmmo`
 - 最低系统：iOS 27.0
 - 目标设备：iPhone
@@ -29,7 +29,7 @@ DMMO 是一个面向个人自用的 iOS 27+ SwiftUI 应用：主界面保留 DMM
 - **登录 DMM 账号**：全屏打开对应官方登录页（`accounts.dmm.com` 或 `accounts.dmm.co.jp`）的 `WKWebView`，登录步骤在 DMM 官方页面里完成。关闭登录页后自动尝试读取官方已购列表。
 - **打开 DMM 官方网页**：可选，全屏打开 `https://www.dmm.com/` 或 `https://www.dmm.co.jp/`，用于在官方页面查看账号内容。
 - **刷新已购列表**：登录后或从官方网页返回后，重新读取官方已购页面并更新已购页。样本页顶部的状态条也会显示读取中、成功、空列表或失败原因。
-- **官方站点**：在 DMM.com 与 FANZA 之间切换登录页和官方网页的入口。
+- **官方站点**：按 **FANZA（默认）→ DMM.com** 的顺序显示，在两者之间切换登录页和官方网页的入口。
 
 登录页与官方网页共用系统持久 `WKWebsiteDataStore`，所以官方登录状态可以在之后打开的官方网页中继续使用。顶层导航只允许 DMM 集团域名（`dmm.com`、`dmm.co.jp` 及其子域名）；其他网站交给系统浏览器打开。
 
@@ -37,7 +37,8 @@ DMMO 不自行绘制账号密码表单，不读取、代填或上传凭据。登
 
 ### 登录后的已购页
 
-- 一个隐藏的 `WKWebView` 使用同一份持久 Cookie 打开对应站点的官方已购页面：`https://www.dmm.com/digital/-/mylibrary/=/page=1/` 或 `https://www.dmm.co.jp/digital/-/mylibrary/=/page=1/`。
+- 一个隐藏的 `WKWebView` 使用同一份持久 Cookie 打开对应站点的官方已购页面。FANZA 先试 `https://www.dmm.co.jp/digital/-/mylibrary/search/`，再试 `.../mylibrary/=/page=1/`；DMM.com 反过来先试 `.../mylibrary/=/page=1/`，再试 `.../mylibrary/search/`。
+- 默认从 **FANZA** 开始。登录后若所选站点列表为空、未登录、需要年龄确认或读取失败，会自动再检查另一个站点；找到作品后以实际成功读取的站点为准，并把设置里的站点选择同步过去。这样旧版存下的 DMM.com 默认值也不会再挡住 FANZA 已购内容。
 - 仅在官方页面已经渲染出的 DOM 中读取作品链接、标题、封面地址，以及可见时识别到的画质标记和时长；不调用 DMM 的私有接口。
 - 读取到的作品替换样本行，沿用已购页的商品数、分类、筛选、搜索、排序、收藏按钮与列表行布局。未见到的画质／时长不会编造；筛选「我的列表」「观看历史」等仍以页面无法确认的字段显示为空。
 - 点击真实作品行会全屏打开该作品的 DMM 官方页面，观看、验证和播放仍由 DMM 官方网页负责。当前不把真实作品交给应用内演示播放器。

@@ -15,7 +15,7 @@ struct SettingsView: View {
     @AppStorage("wifiOnlyStreaming") private var wifiOnlyStreaming = true
     @AppStorage("wifiOnlyDownload") private var wifiOnlyDownload = true
     @AppStorage("playbackBehavior") private var playbackBehavior = "每次询问"
-    @AppStorage("selectedService") private var selectedServiceRaw = "dmm"
+    @AppStorage("selectedService") private var selectedServiceRaw = "fanza"
     @EnvironmentObject private var store: LibraryStore
 
     @State private var showResetAlert = false
@@ -23,7 +23,7 @@ struct SettingsView: View {
     @State private var activeWebSheet: WebSheet?
 
     private var selectedService: DMMService {
-        DMMService(rawValue: selectedServiceRaw) ?? .dmm
+        DMMService(rawValue: selectedServiceRaw) ?? .fanza
     }
 
     var body: some View {
@@ -72,7 +72,7 @@ struct SettingsView: View {
 
                 officialSitePicker
 
-                footnote("登录在 DMM 官方页面完成，DMMO 不读取或自行保存账号密码。登录返回后会自动读取官方已购列表；也可点「刷新已购列表」。未登录或读取失败时，已购页仍显示样本内容。封面、标题和作品的点击访问均来自 DMM 官方页面，真实播放由官方网页处理。")
+                footnote("登录在 DMM 官方页面完成，DMMO 不读取或自行保存账号密码。默认站点是 FANZA；登录返回后会自动读取已购列表，当前站点没有结果时会继续检查另一个站点，也可点「刷新已购列表」。未登录或读取失败时，已购页仍显示样本内容。封面、标题和作品的点击访问均来自 DMM 官方页面，真实播放由官方网页处理。")
 
                 sectionHeader("基本设置")
 
