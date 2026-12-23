@@ -29,13 +29,7 @@ struct RemoteThumbnailView: View {
     }
 
     private var fallback: some View {
-        ZStack {
-            gradient
-
-            Image(systemName: "photo")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
-        }
+        RemoteThumbnailFallback(palette: palette)
     }
 
     private var gradient: LinearGradient {
@@ -44,5 +38,23 @@ struct RemoteThumbnailView: View {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
+    }
+}
+
+struct RemoteThumbnailFallback: View {
+    let palette: [Color]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: palette,
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Image(systemName: "photo")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+        }
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @StateObject private var store = LibraryStore()
+    @StateObject private var discovery = DiscoveryStore()
     @State private var selectedTab: AppTab = .purchased
     @AppStorage("appLanguage") private var appLanguageRaw = AppLanguage.simplifiedChinese.rawValue
 
@@ -15,9 +16,13 @@ struct RootView: View {
                     NavigationStack {
                         PurchasedView()
                     }
-                case .downloads:
+                case .recommendations:
                     NavigationStack {
-                        DownloadsView()
+                        RecommendationsView()
+                    }
+                case .ranking:
+                    NavigationStack {
+                        RankingView()
                     }
                 case .settings:
                     NavigationStack {
@@ -31,12 +36,10 @@ struct RootView: View {
             }
         }
         .environmentObject(store)
+        .environmentObject(discovery)
         .preferredColorScheme(.light)
         .task {
             store.prepare()
-        }
-        .onChange(of: appLanguageRaw) { _, _ in
-            store.refreshSampleLocalization()
         }
     }
 }

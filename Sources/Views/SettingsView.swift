@@ -206,7 +206,11 @@ struct SettingsView: View {
         }) { sheet in
             switch sheet {
             case .login:
-                DMMWebScreen(title: L10n.t("登录 DMM 账号"), url: selectedService.loginURL)
+                DMMWebScreen(
+                    title: L10n.t("登录 DMM 账号"),
+                    url: selectedService.loginURL,
+                    closesOnLoginSuccess: true
+                )
             case .officialSite:
                 DMMWebScreen(title: L10n.t("DMM 官方已购"), url: selectedService.libraryURL)
             }

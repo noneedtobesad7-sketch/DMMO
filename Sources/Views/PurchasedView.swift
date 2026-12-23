@@ -1,6 +1,11 @@
 import Foundation
 import SwiftUI
 
+struct OfficialItemPage: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct PurchasedView: View {
     @EnvironmentObject private var store: LibraryStore
 
@@ -9,6 +14,7 @@ struct PurchasedView: View {
     @State private var searchText = ""
     @State private var isSearching = false
     @State private var sortOrder: SortOrder = .purchaseOrder
+    @State private var officialPage: OfficialItemPage?
 
     private var filteredItems: [PurchasedItem] {
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -70,7 +76,9 @@ struct PurchasedView: View {
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(filteredItems) { item in
-                            PurchasedRow(item: item)
+                            PurchasedRow(item: item) { url in
+                                officialPage = OfficialItemPage(url: url)
+                            }
 
                             Rectangle()
                                 .fill(Color.appSeparator)
@@ -127,18 +135,18 @@ struct PurchasedView: View {
             }
         }
         .appNavigationBar()
-        .navigationDestination(for: UUID.self) { id in
-            ViewingMethodView(itemID: id)
+        .fullScreenCover(item: $officialPage) { page in
+            DMMWebScreen(title: L10n.t("官方观看页面"), url: page.url)
         }
     }
 
     @ViewBuilder
     private var syncBanner: some View {
         switch store.syncState {
-        case .sample:
+        case .idle:
             bannerRow(
                 icon: "info.circle",
-                text: L10n.t("当前为样本界面。在「设置」登录 DMM 后可读取官方已购列表。"),
+                text: L10n.t("尚未登录或没有已购内容。请在「设置」登录 DMM 账号后刷新。"),
                 tint: Color.textSecondary
             )
 
@@ -156,7 +164,7 @@ struct PurchasedView: View {
             .padding(.vertical, 10)
             .background(Color.sectionBackground)
 
-        case .official(let dmmCount, let fanzaCount, let notice):
+        case .loaded(let dmmCount, let fanzaCount, let notice):
             let summary = L10n.t(
                 "已同时检查官方已购列表：DMM.com \(dmmCount) 件 · FANZA \(fanzaCount) 件。点击作品进入观看方式页，再从官方页面观看。",
                 "公式の購入済み一覧を同時に確認：DMM.com \(dmmCount)件・FANZA \(fanzaCount)件。作品をタップすると視聴方法ページを開き、そこから公式ページで視聴できます。"

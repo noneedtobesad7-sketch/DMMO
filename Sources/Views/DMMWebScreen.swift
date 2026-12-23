@@ -3,13 +3,18 @@ import SwiftUI
 /// 全屏显示 DMM 官方页面。登录页和主站共用持久 Cookie，DMMO 不代填或读取凭据。
 struct DMMWebScreen: View {
     let title: String
+    let closesOnLoginSuccess: Bool
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var browser: DMMBrowserController
 
-    init(title: String, url: URL) {
+    init(title: String, url: URL, closesOnLoginSuccess: Bool = false) {
         self.title = title
-        _browser = StateObject(wrappedValue: DMMBrowserController(homeURL: url))
+        self.closesOnLoginSuccess = closesOnLoginSuccess
+        _browser = StateObject(wrappedValue: DMMBrowserController(
+            homeURL: url,
+            detectsLoginSuccess: closesOnLoginSuccess
+        ))
     }
 
     var body: some View {
@@ -54,6 +59,12 @@ struct DMMWebScreen: View {
                 }
             }
             .appNavigationBar()
+            .onChange(of: browser.loginSucceeded) { _, succeeded in
+                guard closesOnLoginSuccess, succeeded else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    dismiss()
+                }
+            }
         }
     }
 }

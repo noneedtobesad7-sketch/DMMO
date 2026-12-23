@@ -15,12 +15,15 @@ final class DMMBrowserController: NSObject, ObservableObject {
     @Published private(set) var pageTitle = ""
     @Published private(set) var currentURL: URL?
     @Published private(set) var errorMessage: String?
+    @Published private(set) var loginSucceeded = false
 
     private var homeURL: URL
     private var cancellables = Set<AnyCancellable>()
+    private let detectsLoginSuccess: Bool
 
-    init(homeURL: URL) {
+    init(homeURL: URL, detectsLoginSuccess: Bool = false) {
         self.homeURL = homeURL
+        self.detectsLoginSuccess = detectsLoginSuccess
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
@@ -199,6 +202,11 @@ extension DMMBrowserController: WKNavigationDelegate {
         errorMessage = nil
         canGoBack = webView.canGoBack
         canGoForward = webView.canGoForward
+        if detectsLoginSuccess, !loginSucceeded, let url = webView.url, let host = url.host?.lowercased(),
+           DMMService.isOfficial(url), !host.hasPrefix("accounts.") {
+            // 密码登录成功后 DMM 会把账号页面的子域跳回 www；稍等片刻让 WebKit 写入持久 Cookie。
+            loginSucceeded = true
+        }
     }
 
     func webView(

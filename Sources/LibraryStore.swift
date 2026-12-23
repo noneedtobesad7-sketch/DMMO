@@ -3,17 +3,17 @@ import Foundation
 import SwiftUI
 
 enum LibrarySyncState: Equatable {
-    case sample
+    case idle
     case loading
-    case official(dmmCount: Int, fanzaCount: Int, notice: String?)
+    case loaded(dmmCount: Int, fanzaCount: Int, notice: String?)
     case failure(String)
 }
 
-/// 已购页数据源：未登录时显示样本；登录后从 DMM 官方已购页面读取元数据。
+/// 已购页数据源：只显示从 DMM 官方已购页面读取的真实作品，不再放演示样本。
 @MainActor
 final class LibraryStore: ObservableObject {
     @Published var items: [PurchasedItem]
-    @Published private(set) var syncState: LibrarySyncState = .sample
+    @Published private(set) var syncState: LibrarySyncState = .idle
 
     private var sampleItems: [PurchasedItem]
     private let loaderDMM = LibraryPageLoader()
@@ -22,9 +22,8 @@ final class LibraryStore: ObservableObject {
     private var activeRequestID = UUID()
 
     init() {
-        let samples = Self.makeSampleItems()
-        self.sampleItems = samples
-        self.items = samples
+        self.sampleItems = []
+        self.items = []
     }
 
     private static func makeSampleItems() -> [PurchasedItem] {
@@ -183,9 +182,9 @@ final class LibraryStore: ObservableObject {
         }
 
         guard !merged.isEmpty else {
-            items = sampleItems
+            items = []
             if !announceNotLoggedIn {
-                syncState = .sample
+                syncState = .idle
             } else {
                 let details = problems.isEmpty
                     ? L10n.t(
@@ -207,7 +206,7 @@ final class LibraryStore: ObservableObject {
         let notice: String? = problems.isEmpty
             ? nil
             : problems.joined(separator: "；") + "。"
-        syncState = .official(
+        syncState = .loaded(
             dmmCount: dmmItems.count,
             fanzaCount: fanzaItems.count,
             notice: notice

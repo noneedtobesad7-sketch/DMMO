@@ -1,38 +1,29 @@
 import SwiftUI
 
+/// 已购、推荐和排行共用的商品行：左侧大封面，右侧标题、来源或价格。
 struct PurchasedRow: View {
-    @EnvironmentObject private var store: LibraryStore
     let item: PurchasedItem
+    let onOpenRemote: (URL) -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Button {
-                store.toggleFavorite(item.id)
-            } label: {
-                Image(systemName: item.isFavorite ? "heart.fill" : "heart")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(item.isFavorite ? Color.red : Color(red: 0.75, green: 0.75, blue: 0.77))
-                    .frame(width: 28, height: 44)
+        Button {
+            if let sourceURL = item.sourceURL {
+                onOpenRemote(sourceURL)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(item.isFavorite ? L10n.t("取消收藏") : L10n.t("加入收藏"))
-
-            NavigationLink(value: item.id) {
-                rowContent
-            }
-            .buttonStyle(.plain)
+        } label: {
+            rowContent
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .buttonStyle(.plain)
+        .accessibilityHint(L10n.t("打开该作品的 DMM 官方页面"))
     }
 
     private var rowContent: some View {
         HStack(alignment: .top, spacing: 12) {
             thumbnail
-                .frame(width: 84, height: 116)
-                .clipShape(RoundedRectangle(cornerRadius: 2))
+                .frame(width: 132, height: 184)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 6) {
                     if !item.qualityBadge.isEmpty {
                         QualityBadge(text: item.qualityBadge)
@@ -42,38 +33,72 @@ struct PurchasedRow: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Color.black)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text(subtitleText)
+                if let price = formattedPrice {
+                    Text(price)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Color(red: 0.78, green: 0.16, blue: 0.12))
+                } else if let service = item.sourceService {
+                    Text(L10n.t(
+                        "来自 \(service.displayName) 官方已购列表",
+                        "\(service.displayName)の公式購入済み一覧から"
+                    ))
                     .font(.system(size: 13))
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(2)
+                }
             }
             .padding(.top, 2)
 
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     @ViewBuilder
     private var thumbnail: some View {
         if let thumbnailURL = item.thumbnailURL {
             RemoteThumbnailView(url: thumbnailURL, palette: item.palette)
+                .overlay(alignment: .topLeading) {
+                    if let rank = item.rank {
+                        Text(L10n.t("第\(rank)名", "\(rank)位"))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.orange)
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                            .padding(6)
+                    }
+                }
         } else {
-            PlaceholderThumbnail(palette: item.palette)
+            RemoteThumbnailFallback(palette: item.palette)
+                .overlay(alignment: .topLeading) {
+                    if let rank = item.rank {
+                        Text(L10n.t("第\(rank)名", "\(rank)位"))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.orange)
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                            .padding(6)
+                    }
+                }
         }
     }
 
-    private var subtitleText: String {
-        if let service = item.sourceService {
-            return L10n.t(
-                "来自 \(service.displayName) 官方已购列表",
-                "\(service.displayName)の公式購入済み一覧から"
-            )
-        }
-        return item.isSample ? L10n.t("观看期限：永久") : L10n.t("来自官方已购列表")
+    private var formattedPrice: String? {
+        guard let priceYen = item.priceYen, priceYen >= 0 else { return nil }
+        let number = NumberFormatter()
+        number.numberStyle = .decimal
+        number.locale = Locale(identifier: "ja_JP")
+        let amount = number.string(from: NSNumber(value: priceYen)) ?? String(priceYen)
+        return "\(amount)円" + (item.hasMultiplePrices ? "〜" : "")
     }
 }

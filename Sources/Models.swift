@@ -66,6 +66,9 @@ struct PurchasedItem: Identifiable {
     var sourceURL: URL? = nil
     var thumbnailURL: URL? = nil
     var sourceService: DMMService? = nil
+    var priceYen: Int? = nil
+    var hasMultiplePrices: Bool = false
+    var rank: Int? = nil
 
     var partCount: Int {
         max(downloadSizesMB.count, 1)

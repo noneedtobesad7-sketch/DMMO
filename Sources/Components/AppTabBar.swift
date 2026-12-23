@@ -2,7 +2,8 @@ import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
     case purchased
-    case downloads
+    case recommendations
+    case ranking
     case settings
 
     var id: String { rawValue }
@@ -11,8 +12,10 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .purchased:
             return "play.rectangle.fill"
-        case .downloads:
-            return "arrow.down.to.line"
+        case .recommendations:
+            return "sparkles"
+        case .ranking:
+            return "chart.bar.fill"
         case .settings:
             return "gearshape.fill"
         }
@@ -21,7 +24,8 @@ enum AppTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .purchased: return L10n.t("已购")
-        case .downloads: return L10n.t("下载")
+        case .recommendations: return L10n.t("推荐")
+        case .ranking: return L10n.t("排行")
         case .settings: return L10n.t("设置")
         }
     }
