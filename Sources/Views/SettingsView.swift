@@ -168,13 +168,6 @@ struct SettingsView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Text(L10n.t("设置"))
-                    .font(.system(size: 25, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-        }
         .appNavigationBar()
         .confirmationDialog(
             L10n.t("清理网页缓存？"),

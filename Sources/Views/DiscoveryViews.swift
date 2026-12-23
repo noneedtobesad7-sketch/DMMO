@@ -70,7 +70,7 @@ private struct DiscoveryFeedScreen: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
 
-                Text(subtitle)
+                Text(selectedSubtitle)
                     .font(.system(size: 13))
                     .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,6 +210,19 @@ private struct DiscoveryFeedScreen: View {
             return URL(string: "https://tv.dmm.com/vod/restrict/ranking/")!
         default:
             return URL(string: "https://video.dmm.co.jp/av/list/?sort=recommended")!
+        }
+    }
+
+    private var selectedSubtitle: String {
+        switch (feed, selectedService) {
+        case (.ranking, .dmm):
+            return L10n.t("DMM TV 畅销排行（PPV · 按销量 RANK）")
+        case (.ranking, .fanza):
+            return L10n.t("FANZA 视频实时热销排行 · 前 40 名")
+        case (.recommendations, .dmm):
+            return L10n.t("DMM TV 收视排行")
+        default:
+            return L10n.t("和你喜好相似的人正在看的商品")
         }
     }
 }

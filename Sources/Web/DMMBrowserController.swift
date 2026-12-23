@@ -170,13 +170,13 @@ final class DMMBrowserController: NSObject, ObservableObject {
                 }
                 let capped = Array(texts.prefix(80))
                 var translations: [String: String] = [:]
-                do {
-                    for text in capped {
-                        let translated = try await Self.translateJapaneseText(text)
-                        if !translated.isEmpty { translations[text] = translated }
+                for text in capped {
+                    // Google 在部分网络不可达；逐条失败时尝试 MyMemory，单条成功即可应用。
+                    if let translated = try? await Self.translateJapaneseText(text), !translated.isEmpty {
+                        translations[text] = translated
+                    } else if let translated = try? await Self.translateWithMyMemory(text), !translated.isEmpty {
+                        translations[text] = translated
                     }
-                } catch {
-                    // 单条失败仍应用已取得的结果；全部失败时给出可读提示。
                 }
                 guard !translations.isEmpty else {
                     self.isTranslating = false
@@ -356,6 +356,28 @@ private extension DMMBrowserController {
             if let piece = segment.first as? String { output += piece }
         }
         return output.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func translateWithMyMemory(_ text: String) async throws -> String {
+        var components = URLComponents(string: "https://api.mymemory.translated.net/get")!
+        components.queryItems = [
+            URLQueryItem(name: "q", value: text),
+            URLQueryItem(name: "langpair", value: "ja|zh-CN")
+        ]
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        let json = try JSONSerialization.jsonObject(with: data)
+        guard let root = json as? [String: Any],
+              let responseData = root["responseData"] as? [String: Any],
+              let translated = responseData["translatedText"] as? String,
+              !translated.isEmpty
+        else { throw URLError(.cannotParseResponse) }
+        return translated.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

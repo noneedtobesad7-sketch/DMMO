@@ -1,52 +1,71 @@
+<p align="center"><img src="Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="160" alt="DMMO 图标"></p>
+
 # DMMO
 
-个人自用、非官方的 iOS 27+ DMM TV／FANZA动画客户端原型。应用不提供 DRM 解密、不绕过登录过期，也不能管理官方 App 下载的加密视频。
+**DMMO** 是面向 iPhone 的第三方 DMM TV／FANZA 客户端原型：把官方已购、DMM TV 成人向畅销与收视排行、FANZA 推荐与排行、官方搜索和网页翻译整理到一个清晰的原生界面里。所有登录、内容读取、观看与下载入口仍由 DMM 官方页面提供。
 
-## 当前版本
+> 本项目与 DMM 集团无关联，也不是官方应用。请遵守 DMM 服务条款并仅访问你有权访问的内容。
 
-- **0.8.1（build 17）**
+## 界面
+
+底部五个标签：**排行 · 推荐 · 已购 · 搜索 · 设置**
+
+### 已购
+
+- 顶部按 **DMM TV／FANZA动画** 筛选，无收藏爱心。
+- DMM TV 读取官方已购响应 `viewer.purchasedVideos`；FANZA 读取官方 `mylibraryList`。
+- FANZA 已购封面是双面宽图，取右半边正面放大铺满；DMM TV 保持竖版整图。
+- 点击作品直接打开官方已购详情，进入官方观看／下载入口。
+- 左上刷新按钮可重新读取两边已购；右上搜索、排序保留。
+
+### 推荐
+
+- **DMM TV**：显示 DMM TV 成人向收视排行（官方 `https://tv.dmm.com/vod/restrict/ranking/` 的 `videoRankings`）。
+- **FANZA动画**：读取 FANZA 个性化推荐 `recommendedPPVContents`（「あなたと好みが似た人が見ている商品」）。
+- 顶部来源切换时说明文字同步变化；右上刷新，左上「更多」打开当前来源官方完整页。
+
+### 排行
+
+- **DMM TV**：读取 DMM TV 成人向 PPV 畅销列表（`https://tv.dmm.com/vod/restrict/list/?viewing_types=PPV&sort=RANK` 的 `searchVideos`），按返回顺序标名次。
+- **FANZA动画**：读取官方实时视频排行前 40 项；封面取双面图右半边。
+- 顶部可切换来源，右上刷新，左上「更多」打开对应当前来源的官方页面。
+
+### 搜索
+
+- 底部「搜索」内嵌官方列表：DMM TV 为「その他♡ → グラビア」分区，进入时自动点官方「グラビア」确认按钮；FANZA动画为官方视频列表。
+- 顶部切换 DMM TV／FANZA动画，直接使用官方搜索框与类别、演员、厂商、系列、促销等完整筛选。
+- 左上「更多」打开当前官方页面的全屏版本，右上为刷新。
+
+### 设置
+
+- **单次登录，两边共用**：用 DMM 官方账号入口登录；成功后自动经过 DMM 官方跨服务交换入口建立 FANZA 会话，再同时刷新两边已购。
+- **官方站点选择只影响「打开 DMM 官方网页」**：DMM 打开 `https://www.dmm.com`，FANZA 打开 `https://www.dmm.co.jp/top`。其他界面不受影响。
+- **保存账号（可选）**：用户主动输入的 DMM 登录 ID／邮箱和密码仅存本机 DeviceOnly Keychain；打开登录页会自动填入官方输入框，但不自动提交，不绕过验证码或两步验证。保存 **7×24 小时**后于下次读取自动删除，可随时手动清除。
+- **清理网页缓存**：只清除 WebKit 内存／磁盘／离线网页缓存，不删除 Cookie、网站数据或保存的账号。
+- **网页翻译**：官方网页和「更多」全屏页右上提供「翻译」按钮，点击后把当前页可见日文文字译为简体中文。仅点击时提取可见文字并发送至第三方翻译服务；输入框、脚本、样式不会提取，不自动提交登录。翻译为尽力而为，动态内容、排版或服务可用性不作保证。
+- 简体中文／日本語界面切换；关于页显示实际版本。
+
+## 安装
+
+最新版本、未签名 IPA 与 SHA256 见 **[Releases](https://github.com/noneedtobesad7-sketch/DMMO/releases)**。IPA 为 arm64 未签名包，需要自行签名后安装；最低 iOS 27.0。
+
+## 构建
+
+GitHub Actions 的 `Build unsigned IPA` 工作流在 `xcode-27` macOS runner 上运行：XcodeGen → Xcode Release 构建 → 打包未签名 IPA。产物名自动包含版本与 build：
+
+```
+DMMO-v<版本>-build<build>-unsigned.ipa
+```
+
+## 技术说明
+
 - Bundle ID：`com.noneedtobesad7.dmmo`
-- 最低 iOS 27.0，iPhone，arm64
-- 界面语言：简体中文（默认）／日本語
-- 构建：GitHub Actions `xcode-27`、Xcode 27.1、Swift 6.4、SDK iphoneos27.1
-- 产物名为 `DMMO-v0.8.1-build17-unsigned.ipa`，需自签安装
+- UI：SwiftUI；网页：WKWebView
+- 已购／推荐／排行来自对官方页面自身已加载响应的只读观察；应用不自行构造私有 GraphQL 请求。
+- 网页 Cookie 使用 WebKit 持久默认存储；过期时间由 DMM 服务端决定。
+- 不提供 DRM 解密、真实视频下载、去水印或投屏；加密下载内容只能由官方播放器使用。
+- 不包含广告、分析或崩溃上报 SDK。
 
-## 页面
+## 声明
 
-### 排行／推荐／已购／搜索／设置
-
-底部顺序固定为：**排行、推荐、已购、搜索、设置**。
-
-#### 已购
-
-- 顶部按 **DMM TV｜FANZA动画** 筛选。
-- DMM TV 读取官方页面响应 `viewer.purchasedVideos.edges[].node.video`，详情链接 `https://tv.dmm.com/vod/restrict/detail/?season=<id>`。
-- FANZA 读取官方已购响应 `mylibraryList`；详情链接 `https://video.dmm.co.jp/mylibrary/content/?id=<id>`，直接打开官方已购详情里的观看／下载入口。
-- 已购无爱心。FANZA 已购原始封面为左右双面宽图，取右半边正面并铺满 132×184 竖框；DMM TV 保持竖版整图。
-- 不显示样本作品；未登录／为空时只显示真实空状态。
-
-#### 推荐与排行
-
-- 推荐读取 FANZA `recommendedPPVContents` 与 DMM TV `u2iRecommendedVideos` 官方页面已加载的响应。
-- 排行读取 FANZA `ppvContentRanking`（实时前 40）与 DMM TV `videoRankings`，带排名和价格（能取到时）。
-- 顶部按 DMM TV／FANZA动画筛选。FANZA 排行取右半边封面；FANZA 推荐和 DMM TV 保持竖版整图。
-- 列表底部「查看更多」按当前来源打开官方完整页面。**这是打开官方页面，不是把更多条目追加进原生列表。**
-
-#### 搜索
-
-- 底部「下载」已移除，因为官方加密下载文件不能由第三方 App 管理。
-- 「搜索」标签直接嵌入官方列表页：DMM TV `https://tv.dmm.com/vod/list/`，FANZA `https://video.dmm.co.jp/av/list/`。
-- 顶部切换来源，下面直接使用官方搜索框及类别、演员、厂商、系列、促销等网页标签。**这是内嵌官方网页的第一版，不是原生解析／聚合搜索。**
-
-#### 设置
-
-- 统一通过 DMM 账号入口 `accounts.dmm.com/service/login/password/` 登录；登录成功后自动关闭并同时刷新两边已购。
-- 官方站点选择只决定「打开 DMM 官方网页」去哪里。FANZA 是否随统一 SSO 自动建立 Cookie 仍需真机验证；若提示未登录／年龄确认，请到对应官方网页完成。
-- 登录 Cookie 使用 WebKit 持久默认存储，本应用不清 Cookie；过期时间由 DMM 服务端决定，应用不能延长。
-- 语言、版本等真实设置保留；旧原型的无效演示开关已移除。
-
-## 验证范围
-
-- 已实际通过 Xcode 编译、IPA 结构／版本校验、静态与本地化检查、DMM TV／FANZA 响应规范化离线脚本测试。
-- **未经助手亲自真机验证。** DMM TV 已购、双来源推荐／排行、统一登录 SSO、内嵌搜索切换均需要用户安装 v0.8.1 后确认线上实际表现。
-- 原生标签筛选、原生继续加载／分页仍未完成。
+DMM TV、FANZA、DMM 及相关商标属于其各自权利人。DMMO 是独立第三方项目，与 DMM 集团没有合作、授权或背书关系。

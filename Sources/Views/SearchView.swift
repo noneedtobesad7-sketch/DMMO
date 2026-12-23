@@ -35,19 +35,6 @@ struct SearchView: View {
 
             DMMWebView(controller: browser)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .bottom) {
-                    if let message = browser.translationMessage {
-                        Text(message)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(Capsule().fill(Color.black.opacity(0.78)))
-                            .padding(.horizontal, 18)
-                            .padding(.bottom, 18)
-                    }
-                }
         }
         .background(Color.white)
         .navigationTitle("")
@@ -66,26 +53,14 @@ struct SearchView: View {
             }
 
             ToolbarItem(placement: .navigationBarTrailing) {
-                HStack(spacing: 14) {
-                    Button {
-                        browser.translateVisiblePage()
-                    } label: {
-                        Text(browser.isTranslating ? L10n.t("翻译中…") : L10n.t("翻译"))
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .disabled(browser.isTranslating)
-                    .accessibilityLabel(L10n.t("将官方网页翻译为简体中文"))
-
-                    Button {
-                        browser.reload()
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel(L10n.t("刷新当前官方页面"))
+                Button {
+                    browser.reload()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
                 }
+                .accessibilityLabel(L10n.t("刷新当前官方页面"))
             }
         }
         .appNavigationBar()
