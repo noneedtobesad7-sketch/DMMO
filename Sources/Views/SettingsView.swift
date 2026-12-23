@@ -54,7 +54,7 @@ struct SettingsView: View {
                 } label: {
                     actionRow(
                         title: L10n.t("登录 DMM 账号"),
-                        subtitle: L10n.t("打开 DMM 官方登录页面")
+                        subtitle: L10n.t("登录一次 DMM 账号，供 DMM TV 与 FANZA 共用")
                     )
                 }
                 .buttonStyle(.plain)
@@ -80,7 +80,7 @@ struct SettingsView: View {
                 } label: {
                     actionRow(
                         title: L10n.t("刷新已购列表"),
-                        subtitle: L10n.t("登录后读取官方已购内容并更新样本界面")
+                        subtitle: L10n.t("重新读取 DMM TV 与 FANZA动画的官方已购内容")
                     )
                 }
                 .buttonStyle(.plain)
@@ -91,75 +91,13 @@ struct SettingsView: View {
                 officialSitePicker
 
                 footnote(L10n.t(
-                    "登录在 DMM 官方页面完成，DMMO 不读取或自行保存账号密码。默认站点是 DMM.com。无论选哪边，登录返回后都会同时读取 DMM.com 与 FANZA 的官方已购列表；这里的「官方站点」只决定登录页和「打开 DMM 官方网页」进入哪一边。两边 Cookie 相互独立，若提示另一边未登录或需要年龄确认，请切换对应站点处理后再刷新。未登录或读取失败时，已购页仍显示样本内容。",
-                    "ログインはDMM公式ページで行い、DMMOはパスワードを読み取ったり保存したりしません。既定のサイトはDMM.comです。どちらを選んでも、ログイン後にDMM.comとFANZAの公式購入済み一覧を同時に読み取ります。「公式サイト」はログイン画面と「DMM公式ページを開く」の行き先だけを決めます。Cookieはサイトごとに独立しているため、もう一方が未ログインまたは年齢確認が必要と表示された場合は、そのサイトへ切り替えて処理してから更新してください。未ログインまたは読み取り失敗時は、購入済み画面にサンプルを表示します。"
+                    "登录在 DMM 官方页面完成，DMMO 不读取或自行保存账号密码。统一使用 DMM 账号登录，登录返回后同时刷新 DMM TV 与 FANZA动画的已购。这里的「官方站点」只决定「打开 DMM 官方网页」进入哪一边。若某一边提示未登录或需要年龄确认，请先在该官方站点完成确认，再返回刷新。",
+                    "ログインはDMM公式ページで行い、DMMOはパスワードを読み取ったり保存したりしません。DMMアカウントで一度ログインし、戻るとDMM TVとFANZA動画の購入済みを同時に更新します。「公式サイト」は「DMM公式ページを開く」の行き先だけを決めます。未ログインや年齢確認が必要と表示された場合は、その公式サイトで確認してから更新してください。"
                 ))
 
                 sectionHeader(L10n.t("语言"))
                 languagePicker
                 footnote(L10n.t("界面语言只影响 DMMO 自己绘制的文字；DMM 官方网页内容由 DMM 决定。"))
-
-                sectionHeader(L10n.t("基本设置"))
-
-                Button {
-                    searchDataFetched = true
-                } label: {
-                    row(
-                        title: L10n.t("获取全部搜索数据"),
-                        subtitle: searchDataFetched ? L10n.t("已获取") : L10n.t("未获取")
-                    ) {
-                        chevron
-                    }
-                }
-                .buttonStyle(.plain)
-
-                separator
-
-                toggleRow(title: L10n.t("密码锁"), isOn: $passcodeEnabled)
-                separator
-
-                toggleRow(title: L10n.t("面容 ID"), isOn: $faceIDEnabled, isDisabled: true)
-                separator
-
-                toggleRow(title: L10n.t("仅 Wi-Fi 下在线播放"), isOn: $wifiOnlyStreaming)
-                separator
-
-                toggleRow(title: L10n.t("仅 Wi-Fi 下下载"), isOn: $wifiOnlyDownload)
-                separator
-
-                infoRow(title: L10n.t("可用空间"), value: freeSpaceText)
-
-                sectionHeader(L10n.t("播放设置"))
-
-                Button {
-                    showResetAlert = true
-                } label: {
-                    row(
-                        title: L10n.t("重置播放器设置"),
-                        subtitle: L10n.t("恢复各项设置的初始值")
-                    ) {
-                        chevron
-                    }
-                }
-                .buttonStyle(.plain)
-
-                separator
-
-                Button {
-                    showPlaybackOptions = true
-                } label: {
-                    row(
-                        title: L10n.t("操作方式设置"),
-                        subtitle: L10n.t("设置播放时的操作方式")
-                    ) {
-                        Text(playbackBehaviorText)
-                            .font(.system(size: 14))
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                }
-                .buttonStyle(.plain)
-
-                footnote(L10n.t("这是从 DMM 风格界面原型沿用下来的设置页。样本列表、下载和播放相关的开关仅用于演示界面；真正的 DMM 页面在「DMM 账号」中打开。"))
 
                 sectionHeader(L10n.t("关于"))
                 infoRow(title: L10n.t("版本"), value: versionText)

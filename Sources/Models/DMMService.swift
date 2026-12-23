@@ -31,7 +31,8 @@ enum DMMService: String, CaseIterable, Identifiable, Hashable {
         case .dmm:
             return URL(string: "https://accounts.dmm.com/service/login/password/")!
         case .fanza:
-            return URL(string: "https://accounts.dmm.co.jp/service/login/password/")!
+            // DMM 统一账号入口：与 DMM TV 共用同一登录流程，不再单独打开 FANZA 登录页。
+            return URL(string: "https://accounts.dmm.com/service/login/password/")!
         }
     }
 
