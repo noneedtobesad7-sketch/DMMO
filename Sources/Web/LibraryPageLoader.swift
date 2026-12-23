@@ -230,7 +230,7 @@ final class LibraryPageLoader: NSObject {
       const sendFromResponse = (payload) => {
         let root = payload;
         if (typeof root === 'string') {
-          if (root.indexOf('ppvLibrary') < 0) return;
+          if (root.indexOf('ppvLibrary') < 0 && root.indexOf('purchasedVideos') < 0) return;
           try { root = JSON.parse(root); } catch (_) { return; }
         }
         if (!root || typeof root !== 'object') return;
@@ -239,6 +239,8 @@ final class LibraryPageLoader: NSObject {
         const secondary = [];
         const seenPrimary = new Set();
         const seenSecondary = new Set();
+        const dmmTV = [];
+        const seenDMMTV = new Set();
         const visit = (node, depth) => {
           if (!node || typeof node !== 'object' || depth > 14) return;
           if (Array.isArray(node)) {
@@ -260,13 +262,39 @@ final class LibraryPageLoader: NSObject {
                 }
               }
             }
+            // DMM TV 的已购查询：viewer.purchasedVideos.edges[].node.video
+            if (key === 'purchasedVideos' && value && Array.isArray(value.edges)) {
+              for (const edge of value.edges) {
+                const node = edge && edge.node;
+                const video = node && node.video;
+                if (!video) continue;
+                const seasonId = String(video.id || node.id || '').trim();
+                const title = String(video.titleName || video.title || video.seasonName || '').trim();
+                if (!seasonId || !title) continue;
+                let image = video.packageImage || video.keyVisualImage || video.keyVisualWithoutLogoImage || '';
+                if (image && typeof image === 'object') {
+                  image = image.largeUrl || image.mediumUrl || image.url || '';
+                }
+                const detailURL = 'https://tv.dmm.com/vod/restrict/detail/?season=' + encodeURIComponent(seasonId);
+                if (seenDMMTV.has(detailURL)) continue;
+                seenDMMTV.add(detailURL);
+                dmmTV.push({
+                  title: title,
+                  url: detailURL,
+                  image: String(image || ''),
+                  badge: '',
+                  category: 'video',
+                  runtimeMinutes: 0
+                });
+              }
+            }
             visit(value, depth + 1);
           }
         };
         visit(root, 0);
 
         // Mylibrary 是完整已购列表；DeliveryNotice 等其他查询的摘要只在没有主列表时兜底。
-        const records = primary.length > 0 ? primary : secondary;
+        const records = primary.length > 0 ? primary : (secondary.length > 0 ? secondary : dmmTV);
         if (records.length > 0) {
           try {
             window.webkit.messageHandlers.dmmoLibraryCapture.postMessage(JSON.stringify(records));
