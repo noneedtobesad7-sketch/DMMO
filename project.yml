@@ -1,0 +1,38 @@
+name: DMMO
+options:
+  bundleIdPrefix: com.noneedtobesad7
+  deploymentTarget:
+    iOS: "27.0"
+  developmentLanguage: ja
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+targets:
+  DMMO:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_NAME: DMMO
+        PRODUCT_BUNDLE_IDENTIFIER: com.noneedtobesad7.dmmo
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+schemes:
+  DMMO:
+    build:
+      targets:
+        DMMO: all
+    run:
+      config: Debug
+    archive:
+      config: Release
