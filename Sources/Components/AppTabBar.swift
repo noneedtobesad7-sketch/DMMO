@@ -4,7 +4,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     case ranking
     case recommendations
     case purchased
-    case downloads
+    case search
     case settings
 
     var id: String { rawValue }
@@ -17,8 +17,8 @@ enum AppTab: String, CaseIterable, Identifiable {
             return "sparkles"
         case .purchased:
             return "play.rectangle.fill"
-        case .downloads:
-            return "arrow.down.to.line"
+        case .search:
+            return "magnifyingglass"
         case .settings:
             return "gearshape.fill"
         }
@@ -29,7 +29,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .ranking: return L10n.t("排行")
         case .recommendations: return L10n.t("推荐")
         case .purchased: return L10n.t("已购")
-        case .downloads: return L10n.t("下载")
+        case .search: return L10n.t("搜索")
         case .settings: return L10n.t("设置")
         }
     }

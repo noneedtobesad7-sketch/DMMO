@@ -24,9 +24,9 @@ struct RootView: View {
                     NavigationStack {
                         PurchasedView()
                     }
-                case .downloads:
+                case .search:
                     NavigationStack {
-                        DownloadsView()
+                        SearchView()
                     }
                 case .settings:
                     NavigationStack {
