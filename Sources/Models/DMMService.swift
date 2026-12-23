@@ -16,6 +16,25 @@ enum DMMService: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// 设置里「官方站点」选项的短名称，只决定打开哪个官网主页。
+    var officialSiteName: String {
+        switch self {
+        case .dmm: return "DMM"
+        case .fanza: return "FANZA"
+        }
+    }
+
+    /// 「打开 DMM 官方网页」按钮对应的官网主页。
+    var officialHomeURL: URL {
+        switch self {
+        case .dmm: return URL(string: "https://www.dmm.com")!
+        case .fanza: return URL(string: "https://www.dmm.co.jp/top")!
+        }
+    }
+
+    /// DMM 官网自带的跨服务登录交换入口。
+    static let fanzaSSOExchangeURL = URL(string: "https://www.dmm.com/service/-/exchange/=/?url=https%3A%2F%2Fwww.dmm.co.jp%2Ftop%2F")!
+
     var homeURL: URL {
         switch self {
         case .dmm:

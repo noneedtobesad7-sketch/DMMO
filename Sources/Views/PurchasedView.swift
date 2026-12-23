@@ -95,6 +95,17 @@ struct PurchasedView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button {
+                    store.syncPurchased()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityLabel(L10n.t("刷新已购列表"))
+            }
+
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Button {
                     isSearching.toggle()
