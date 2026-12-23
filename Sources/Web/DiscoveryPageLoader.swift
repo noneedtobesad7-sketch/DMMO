@@ -4,6 +4,15 @@ import WebKit
 enum DiscoveryKind: String, Equatable {
     case recommendations
     case ranking
+    case dmmRecommendations
+    case dmmRanking
+
+    var feedKey: String {
+        switch self {
+        case .recommendations, .dmmRecommendations: return "recommendations"
+        case .ranking, .dmmRanking: return "ranking"
+        }
+    }
 }
 
 struct DiscoveryRecord: Decodable {
@@ -83,6 +92,15 @@ final class DiscoveryPageLoader: NSObject {
                 URL(string: "https://video.dmm.co.jp/av/")!,
                 URL(string: "https://video.dmm.co.jp/mylibrary/")!
             ]
+        case .dmmRanking:
+            return [
+                URL(string: "https://tv.dmm.com/vod/ranking/")!,
+                URL(string: "https://tv.dmm.com/vod/restrict/ranking/")!
+            ]
+        case .dmmRecommendations:
+            return [
+                URL(string: "https://tv.dmm.com/vod/")!
+            ]
         }
     }
 
@@ -150,7 +168,7 @@ extension DiscoveryPageLoader: WKScriptMessageHandler {
               let body = message.body as? String,
               let data = body.data(using: .utf8),
               let envelope = try? JSONDecoder().decode(DiscoveryCaptureEnvelope.self, from: data),
-              envelope.kind == expectedKind.rawValue,
+              envelope.kind == expectedKind.feedKey,
               !envelope.records.isEmpty,
               completion != nil
         else {
@@ -221,12 +239,32 @@ extension DiscoveryPageLoader {
       const unwrap = (value) => {
         if (Array.isArray(value)) return value;
         if (value && Array.isArray(value.items)) return value.items;
+        if (value && Array.isArray(value.edges)) return value.edges.map((edge) => edge && edge.node).filter(Boolean);
         return [];
+      };
+      const normalizeDMMTV = (entry, rank, kind) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const content = entry.video && typeof entry.video === 'object' ? entry.video : entry;
+        const id = String(content.id || entry.id || '').trim();
+        const title = clean(content.titleName || content.title || content.seasonName);
+        if (!id || !title) return null;
+        let image = content.packageImage || content.keyVisualImage || '';
+        if (image && typeof image === 'object') image = image.largeUrl || image.mediumUrl || image.url || '';
+        const lowest = content.priceSummary && content.priceSummary.lowestPrice;
+        return {
+          title: title,
+          url: 'https://tv.dmm.com/vod/restrict/detail/?season=' + encodeURIComponent(id),
+          image: String(image || ''),
+          priceYen: numberOrNil(lowest),
+          hasMultiplePrices: false,
+          rank: kind === 'ranking' ? (numberOrNil(entry.rank) || rank) : null
+        };
       };
       const inspectResponse = (payload) => {
         let root = payload;
         if (typeof root === 'string') {
-          if (root.indexOf('recommendedPPVContents') < 0 && root.indexOf('ppvContentRanking') < 0) return;
+          if (root.indexOf('recommendedPPVContents') < 0 && root.indexOf('ppvContentRanking') < 0 &&
+              root.indexOf('u2iRecommendedVideos') < 0 && root.indexOf('videoRankings') < 0) return;
           try { root = JSON.parse(root); } catch (_) { return; }
         }
         if (!root || typeof root !== 'object') return;
@@ -250,6 +288,18 @@ extension DiscoveryPageLoader {
               const list = unwrap(value);
               for (let i = 0; i < list.length; i += 1) {
                 const record = normalize(list[i], i + 1, 'ranking');
+                if (record) found.ranking.push(record);
+              }
+            } else if (key === 'u2iRecommendedVideos') {
+              const list = unwrap(value);
+              for (let i = 0; i < list.length; i += 1) {
+                const record = normalizeDMMTV(list[i], null, 'recommendations');
+                if (record) found.recommendations.push(record);
+              }
+            } else if (key === 'videoRankings') {
+              const list = unwrap(value);
+              for (let i = 0; i < list.length; i += 1) {
+                const record = normalizeDMMTV(list[i], i + 1, 'ranking');
                 if (record) found.ranking.push(record);
               }
             }

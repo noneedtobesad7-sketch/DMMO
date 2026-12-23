@@ -17,6 +17,8 @@ final class DiscoveryStore: ObservableObject {
 
     private let recommendationsLoader = DiscoveryPageLoader()
     private let rankingLoader = DiscoveryPageLoader()
+    private let dmmRecommendationsLoader = DiscoveryPageLoader()
+    private let dmmRankingLoader = DiscoveryPageLoader()
 
     func loadRecommendations(force: Bool = false) {
         if !force {
@@ -28,26 +30,15 @@ final class DiscoveryStore: ObservableObject {
             }
         }
         recommendations = .loading
-        recommendationsLoader.load(kind: .recommendations) { [weak self] result in
+        recommendationsLoader.load(kind: .recommendations) { [weak self] fanzaResult in
             guard let self else { return }
-            switch result {
-            case .success(let records):
-                let items = self.map(records, kind: .recommendations)
+            self.dmmRecommendationsLoader.load(kind: .dmmRecommendations) { dmmResult in
+                let fanzaItems = self.items(from: fanzaResult, kind: .recommendations, service: .fanza)
+                let dmmItems = self.items(from: dmmResult, kind: .recommendations, service: .dmm)
+                let items = dmmItems + fanzaItems
                 self.recommendations = items.isEmpty
-                    ? .failed(L10n.t("推荐页面没有返回作品。", "おすすめページから作品が返されませんでした。"))
+                    ? .failed(self.failureMessage(fanzaResult, dmmResult, feed: L10n.t("推荐", "おすすめ")))
                     : .loaded(items)
-            case .notLoggedIn:
-                self.recommendations = .failed(L10n.t(
-                    "需要登录 FANZA 才能读取个性化推荐。请在设置中切换 FANZA 后登录。",
-                    "おすすめを読み取るにはFANZAへのログインが必要です。設定でFANZAに切り替えてログインしてください。"
-                ))
-            case .ageVerificationRequired:
-                self.recommendations = .failed(L10n.t(
-                    "FANZA 需要先完成年龄确认。请在设置切到 FANZA，打开官方网页完成确认后再刷新。",
-                    "FANZAの年齢確認が必要です。設定でFANZAに切り替え、公式ページで確認してから再読み込みしてください。"
-                ))
-            case .failure(let message):
-                self.recommendations = .failed(message)
             }
         }
     }
@@ -62,32 +53,37 @@ final class DiscoveryStore: ObservableObject {
             }
         }
         ranking = .loading
-        rankingLoader.load(kind: .ranking) { [weak self] result in
+        rankingLoader.load(kind: .ranking) { [weak self] fanzaResult in
             guard let self else { return }
-            switch result {
-            case .success(let records):
-                // 官方实时 2D 视频排行每页 40 项；即使页面返回更多也按需求只显示 40 项。
-                let items = Array(self.map(records, kind: .ranking).prefix(40))
+            self.dmmRankingLoader.load(kind: .dmmRanking) { dmmResult in
+                let fanzaItems = self.items(from: fanzaResult, kind: .ranking, service: .fanza)
+                let dmmItems = self.items(from: dmmResult, kind: .ranking, service: .dmm)
+                let items = Array((dmmItems + fanzaItems).prefix(80))
                 self.ranking = items.isEmpty
-                    ? .failed(L10n.t("排行页面没有返回作品。", "ランキングページから作品が返されませんでした。"))
+                    ? .failed(self.failureMessage(fanzaResult, dmmResult, feed: L10n.t("排行", "ランキング")))
                     : .loaded(items)
-            case .notLoggedIn:
-                self.ranking = .failed(L10n.t(
-                    "读取排行时进入了登录页，请稍后重试。",
-                    "ランキングの読み込み時にログイン画面へ移動しました。しばらくしてから再試行してください。"
-                ))
-            case .ageVerificationRequired:
-                self.ranking = .failed(L10n.t(
-                    "FANZA 需要先完成年龄确认。请在设置切到 FANZA，打开官方网页完成确认后再刷新。",
-                    "FANZAの年齢確認が必要です。設定でFANZAに切り替え、公式ページで確認してから再読み込みしてください。"
-                ))
-            case .failure(let message):
-                self.ranking = .failed(message)
             }
         }
     }
 
-    private func map(_ records: [DiscoveryRecord], kind: DiscoveryKind) -> [PurchasedItem] {
+    private func items(from result: DiscoveryLoadResult, kind: DiscoveryKind, service: DMMService) -> [PurchasedItem] {
+        guard case .success(let records) = result else { return [] }
+        return map(records, kind: kind, service: service)
+    }
+
+    private func failureMessage(_ first: DiscoveryLoadResult, _ second: DiscoveryLoadResult, feed: String) -> String {
+        let detail: String
+        if case .ageVerificationRequired = first {
+            detail = L10n.t("FANZA需要先完成官方年龄确认。", "FANZAの公式年齢確認が必要です。")
+        } else if case .notLoggedIn = first {
+            detail = L10n.t("FANZA或DMM TV尚未登录。", "FANZAまたはDMM TVが未ログインです。")
+        } else {
+            detail = L10n.t("官方页面没有返回可显示的\(feed)数据。", "公式ページから表示できる\(feed)データが返されませんでした。")
+        }
+        return detail
+    }
+
+    private func map(_ records: [DiscoveryRecord], kind: DiscoveryKind, service: DMMService) -> [PurchasedItem] {
         let palettes: [[Color]] = [
             [Color(red: 0.16, green: 0.32, blue: 0.72), Color(red: 0.42, green: 0.22, blue: 0.62)],
             [Color(red: 0.78, green: 0.32, blue: 0.18), Color(red: 0.62, green: 0.16, blue: 0.34)],
@@ -120,11 +116,11 @@ final class DiscoveryStore: ObservableObject {
                 downloadSizesMB: [],
                 sourceURL: url,
                 thumbnailURL: thumbnailURL,
-                sourceService: .fanza,
+                sourceService: service,
                 priceYen: record.priceYen,
                 hasMultiplePrices: record.hasMultiplePrices ?? false,
                 rank: kind == .ranking ? record.rank : nil,
-                cropRightHalf: kind == .ranking
+                cropRightHalf: service == .fanza && kind == .ranking
             )
         }
     }
