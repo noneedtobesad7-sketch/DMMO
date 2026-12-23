@@ -4,7 +4,7 @@ DMMO 是一个面向个人自用的 iOS 27+ SwiftUI 应用：主界面保留 DMM
 
 ## 当前版本
 
-- 版本：0.2.0（build 2）
+- 版本：0.2.1（build 3）
 - Bundle ID：`com.noneedtobesad7.dmmo`
 - 最低系统：iOS 27.0
 - 目标设备：iPhone

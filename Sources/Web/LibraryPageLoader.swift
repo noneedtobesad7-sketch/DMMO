@@ -165,6 +165,7 @@ final class LibraryPageLoader: NSObject {
         const img = anchor.querySelector('img') || (container ? container.querySelector('img') : null);
         const alt = clean(img ? (img.getAttribute('alt') || img.getAttribute('title')) : '');
         let title = alt || clean(anchor.innerText || anchor.textContent) || clean(anchor.getAttribute('title'));
+        if (!title && container) title = clean(container.innerText || container.textContent);
         title = title.replace(/(購入済み|視聴する|詳細を見る|今すぐ見る|再生する)/g, ' ').replace(/\s+/g, ' ').trim();
         if (!title || title.length < 2) continue;
         if (title.length > 240) title = title.slice(0, 240) + '…';
@@ -192,7 +193,9 @@ final class LibraryPageLoader: NSObject {
 
         const nearby = container ? clean(container.innerText || container.textContent) : '';
         const probe = (alt + ' ' + clean(anchor.innerText || anchor.textContent) + ' ' + nearby).slice(0, 1500);
-        const badgeMatch = probe.match(/(?:^|[^A-Za-z])(UHQ|FHD|UHD|4K|HD|HQ|VR)(?:[^A-Za-z]|$)/i);
+        const badgeTokens = (probe.match(/\b(UHQ|UHD|FHD|4K|HD|HQ)\b/gi) || [])
+          .map((value) => value.toUpperCase());
+        const badge = ['UHQ', 'UHD', 'FHD', '4K', 'HD', 'HQ'].find((value) => badgeTokens.includes(value)) || '';
         const minutesMatch = probe.match(/(\d{1,3})\s*分/);
         const category = /gravure|グラビア|写真/i.test(href + ' ' + probe) ? 'gravure' : 'video';
 
@@ -201,7 +204,7 @@ final class LibraryPageLoader: NSObject {
           title: title,
           url: href,
           image: image,
-          badge: badgeMatch ? badgeMatch[1].toUpperCase() : '',
+          badge: badge,
           category: category,
           runtimeMinutes: minutesMatch ? parseInt(minutesMatch[1], 10) : 0
         });
