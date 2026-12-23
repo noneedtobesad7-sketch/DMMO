@@ -1,4 +1,5 @@
 import Combine
+import Translation
 import UIKit
 import WebKit
 
@@ -154,52 +155,47 @@ final class DMMBrowserController: NSObject, ObservableObject {
         }
     }
 
-    /// 仅翻译当前官方网页的可见文字（日文→简体中文）。凭据输入框、脚本与样式不参与。
-    /// 点击按钮时才提取文本并发给翻译服务；不会在后台自动上传页面内容。
-    func translateVisiblePage() {
+    /// 使用 Apple Translation 系统翻译。仅提取当前官方网页的可见日文文字，凭据输入框、
+    /// 脚本与样式不参与；文字不经过本应用的网络库或第三方翻译服务。
+    func translateVisiblePage(using session: TranslationSession) async {
         guard !isTranslating else { return }
         isTranslating = true
         translationMessage = nil
-        webView.evaluateJavaScript(Self.extractTranslatableTextJavaScript) { [weak self] value, _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                guard let texts = value as? [String], !texts.isEmpty else {
-                    self.isTranslating = false
-                    self.translationMessage = L10n.t("当前页面没有可翻译的可见文字。")
-                    return
-                }
-                let capped = Array(texts.prefix(80))
-                var translations: [String: String] = [:]
-                for text in capped {
-                    // Google 在部分网络不可达；逐条失败时尝试 MyMemory，单条成功即可应用。
-                    if let translated = try? await Self.translateJapaneseText(text), !translated.isEmpty {
-                        translations[text] = translated
-                    } else if let translated = try? await Self.translateWithMyMemory(text), !translated.isEmpty {
-                        translations[text] = translated
-                    }
-                }
-                guard !translations.isEmpty else {
-                    self.isTranslating = false
-                    self.translationMessage = L10n.t("翻译服务暂时不可用，请检查网络后重试。")
-                    return
-                }
-                guard let data = try? JSONSerialization.data(withJSONObject: translations),
-                      let mapping = String(data: data, encoding: .utf8) else {
-                    self.isTranslating = false
-                    self.translationMessage = L10n.t("翻译服务暂时不可用，请检查网络后重试。")
-                    return
-                }
-                self.webView.evaluateJavaScript("window.__dmmoApplyTranslations(\(mapping));") { [weak self] _, _ in
-                    Task { @MainActor [weak self] in
-                        self?.isTranslating = false
-                        self?.translationMessage = L10n.t(
-                            "已将 \(translations.count) 段日文翻译为简体中文。",
-                            "\(translations.count) 個の日本語テキストを簡体字中国語に翻訳しました。"
-                        )
-                    }
-                }
+        defer { isTranslating = false }
+
+        let value: Any
+        do {
+            value = try await webView.evaluateJavaScript(Self.extractTranslatableTextJavaScript)
+        } catch {
+            translationMessage = L10n.t("当前页面没有可翻译的可见文字。")
+            return
+        }
+        guard let texts = value as? [String], !texts.isEmpty else {
+            translationMessage = L10n.t("当前页面没有可翻译的可见文字。")
+            return
+        }
+
+        let capped = Array(texts.prefix(80))
+        var translations: [String: String] = [:]
+        for text in capped {
+            if let response = try? await session.translate(text), !response.targetText.isEmpty {
+                translations[text] = response.targetText
             }
         }
+        guard !translations.isEmpty else {
+            translationMessage = L10n.t("苹果系统翻译暂时不可用，请确认设备已支持并下载日文→简体中文语言包后重试。")
+            return
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: translations),
+              let mapping = String(data: data, encoding: .utf8) else {
+            translationMessage = L10n.t("苹果系统翻译暂时不可用，请确认设备已支持并下载日文→简体中文语言包后重试。")
+            return
+        }
+        _ = try? await webView.evaluateJavaScript("window.__dmmoApplyTranslations(\(mapping));")
+        translationMessage = L10n.t(
+            "已将 \(translations.count) 段日文翻译为简体中文。",
+            "\(translations.count) 個の日本語テキストを簡体字中国語に翻訳しました。"
+        )
     }
 
     /// Removes DMM session cookies and all other website data, then returns home.
@@ -331,54 +327,6 @@ private extension DMMBrowserController {
     })();
     """
 
-    static func translateJapaneseText(_ text: String) async throws -> String {
-        var components = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
-        components.queryItems = [
-            URLQueryItem(name: "client", value: "gtx"),
-            URLQueryItem(name: "sl", value: "auto"),
-            URLQueryItem(name: "tl", value: "zh-CN"),
-            URLQueryItem(name: "dt", value: "t"),
-            URLQueryItem(name: "q", value: text)
-        ]
-        guard let url = components.url else { throw URLError(.badURL) }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
-        let json = try JSONSerialization.jsonObject(with: data)
-        guard let root = json as? [Any],
-              let segments = root.first as? [Any]
-        else { throw URLError(.cannotParseResponse) }
-        var output = ""
-        for case let segment as [Any] in segments {
-            if let piece = segment.first as? String { output += piece }
-        }
-        return output.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    static func translateWithMyMemory(_ text: String) async throws -> String {
-        var components = URLComponents(string: "https://api.mymemory.translated.net/get")!
-        components.queryItems = [
-            URLQueryItem(name: "q", value: text),
-            URLQueryItem(name: "langpair", value: "ja|zh-CN")
-        ]
-        guard let url = components.url else { throw URLError(.badURL) }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
-        let json = try JSONSerialization.jsonObject(with: data)
-        guard let root = json as? [String: Any],
-              let responseData = root["responseData"] as? [String: Any],
-              let translated = responseData["translatedText"] as? String,
-              !translated.isEmpty
-        else { throw URLError(.cannotParseResponse) }
-        return translated.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 }
 
 extension DMMBrowserController: WKNavigationDelegate {

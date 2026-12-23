@@ -1,4 +1,5 @@
 import SwiftUI
+import Translation
 
 /// 全屏显示 DMM 官方页面。登录页和主站共用持久 Cookie，DMMO 不代填或读取凭据。
 struct DMMWebScreen: View {
@@ -8,6 +9,7 @@ struct DMMWebScreen: View {
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var browser: DMMBrowserController
+    @State private var translationConfiguration: TranslationSession.Configuration?
 
     init(
         title: String,
@@ -76,7 +78,10 @@ struct DMMWebScreen: View {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if allowsTranslation {
                         Button {
-                            browser.translateVisiblePage()
+                            translationConfiguration = TranslationSession.Configuration(
+                                source: Locale.Language(identifier: "ja"),
+                                target: Locale.Language(identifier: "zh-Hans")
+                            )
                         } label: {
                             Text(browser.isTranslating ? L10n.t("翻译中…") : L10n.t("翻译"))
                                 .font(.system(size: 15, weight: .semibold))
@@ -100,6 +105,9 @@ struct DMMWebScreen: View {
                     dismiss()
                 }
             }
+        }
+        .translationTask(translationConfiguration) { session in
+            await browser.translateVisiblePage(using: session)
         }
     }
 }
