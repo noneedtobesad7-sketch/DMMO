@@ -95,12 +95,6 @@ struct PurchasedView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Text(L10n.t("已购商品"))
-                    .font(.system(size: 25, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Button {
                     isSearching.toggle()

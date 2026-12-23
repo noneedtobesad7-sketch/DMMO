@@ -21,13 +21,21 @@ final class DMMBrowserController: NSObject, ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private let detectsLoginSuccess: Bool
 
-    init(homeURL: URL, detectsLoginSuccess: Bool = false) {
+    init(homeURL: URL, detectsLoginSuccess: Bool = false, autoConfirmsAdultGravure: Bool = false) {
         self.homeURL = homeURL
         self.detectsLoginSuccess = detectsLoginSuccess
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+
+        if autoConfirmsAdultGravure {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: Self.adultConfirmationJavaScript,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
 
         self.webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
@@ -158,6 +166,34 @@ final class DMMBrowserController: NSObject, ObservableObject {
         isLoading = false
         errorMessage = nsError.localizedDescription
     }
+}
+
+private extension DMMBrowserController {
+    /// 仅用于搜索页的成人向「グラビア」入口：DMM TV 会先显示一个说明页，
+    /// 用户点「グラビア」按钮后才进入列表。自动点击官方按钮，不绕过登录或年龄设置。
+    static let adultConfirmationJavaScript = """
+    (() => {
+      let attempts = 0;
+      const tryEnter = () => {
+        attempts += 1;
+        const text = document.body ? document.body.innerText : '';
+        const isNotice = text.indexOf('ここから先は') >= 0 && text.indexOf('成人向け表現') >= 0;
+        if (isNotice) {
+          const nodes = Array.from(document.querySelectorAll('button, a'));
+          const button = nodes.find((el) => {
+            if (!el || el.offsetParent === null) return false;
+            return (el.textContent || '').replace(/\\s+/g, '').trim() === 'グラビア';
+          });
+          if (button) {
+            button.click();
+            return;
+          }
+        }
+        if (attempts < 12) setTimeout(tryEnter, 450);
+      };
+      tryEnter();
+    })();
+    """
 }
 
 extension DMMBrowserController: WKNavigationDelegate {

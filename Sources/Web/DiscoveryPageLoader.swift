@@ -94,13 +94,13 @@ final class DiscoveryPageLoader: NSObject {
             ]
         case .dmmRanking:
             return [
-                // 「その他♡ → グラビア」成人向分区；普通 DMM TV 首页不是用户要的内容。
-                URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!,
-                URL(string: "https://tv.dmm.com/vod/ranking/?id=age-check-gravure")!
+                // DMM TV Adult 正式畅销列表（PPV，按销量 RANK 排序）。
+                URL(string: "https://tv.dmm.com/vod/restrict/list/?viewing_types=PPV&sort=RANK")!
             ]
         case .dmmRecommendations:
             return [
-                URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!
+                // DMM TV Adult 收视排行；用户指定用它作为推荐标签的数据源。
+                URL(string: "https://tv.dmm.com/vod/restrict/ranking/")!
             ]
         }
     }
@@ -169,7 +169,7 @@ extension DiscoveryPageLoader: WKScriptMessageHandler {
               let body = message.body as? String,
               let data = body.data(using: .utf8),
               let envelope = try? JSONDecoder().decode(DiscoveryCaptureEnvelope.self, from: data),
-              envelope.kind == expectedKind.feedKey,
+              (expectedKind == .dmmRecommendations ? (envelope.kind == "recommendations" || envelope.kind == "ranking") : envelope.kind == expectedKind.feedKey),
               !envelope.records.isEmpty,
               completion != nil
         else {
@@ -251,7 +251,7 @@ extension DiscoveryPageLoader {
         if (!id || !title) return null;
         let image = content.packageImage || content.keyVisualImage || '';
         if (image && typeof image === 'object') image = image.largeUrl || image.mediumUrl || image.url || '';
-        const lowest = content.priceSummary && content.priceSummary.lowestPrice;
+        const lowest = (content.priceSummary && content.priceSummary.lowestPrice) ?? content.lowestPrice;
         return {
           title: title,
           url: 'https://tv.dmm.com/vod/restrict/detail/?season=' + encodeURIComponent(id),
@@ -265,7 +265,7 @@ extension DiscoveryPageLoader {
         let root = payload;
         if (typeof root === 'string') {
           if (root.indexOf('recommendedPPVContents') < 0 && root.indexOf('ppvContentRanking') < 0 &&
-              root.indexOf('u2iRecommendedVideos') < 0 && root.indexOf('videoRankings') < 0) return;
+              root.indexOf('u2iRecommendedVideos') < 0 && root.indexOf('videoRankings') < 0 && root.indexOf('searchVideos') < 0) return;
           try { root = JSON.parse(root); } catch (_) { return; }
         }
         if (!root || typeof root !== 'object') return;
@@ -298,6 +298,12 @@ extension DiscoveryPageLoader {
                 if (record) found.recommendations.push(record);
               }
             } else if (key === 'videoRankings') {
+              const list = unwrap(value);
+              for (let i = 0; i < list.length; i += 1) {
+                const record = normalizeDMMTV(list[i], i + 1, 'ranking');
+                if (record) found.ranking.push(record);
+              }
+            } else if (key === 'searchVideos') {
               const list = unwrap(value);
               for (let i = 0; i < list.length; i += 1) {
                 const record = normalizeDMMTV(list[i], i + 1, 'ranking');

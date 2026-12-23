@@ -63,6 +63,13 @@ private struct DiscoveryFeedScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
+                Text(title)
+                    .font(.system(size: 25, weight: .bold))
+                    .foregroundStyle(Color.black)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+
                 Text(subtitle)
                     .font(.system(size: 13))
                     .foregroundStyle(Color.textSecondary)
@@ -82,34 +89,28 @@ private struct DiscoveryFeedScreen: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Text(title)
-                    .font(.system(size: 25, weight: .bold))
-                    .foregroundStyle(.white)
+                Button {
+                    morePage = OfficialItemPage(url: moreURL)
+                } label: {
+                    Text(L10n.t("更多"))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityHint(L10n.t("打开当前来源的官方完整页面"))
             }
 
             ToolbarItem(placement: .navigationBarTrailing) {
-                HStack(spacing: 16) {
-                    Button {
-                        morePage = OfficialItemPage(url: moreURL)
-                    } label: {
-                        Text(L10n.t("查看更多"))
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityHint(L10n.t("打开当前来源的官方完整页面"))
-
-                    Button(action: onRefresh) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel(refreshLabel)
+                Button(action: onRefresh) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
                 }
+                .accessibilityLabel(refreshLabel)
             }
         }
         .appNavigationBar()
         .fullScreenCover(item: $morePage) { page in
-            DMMWebScreen(title: L10n.t("查看更多"), url: page.url)
+            DMMWebScreen(title: L10n.t("更多"), url: page.url, autoConfirmsAdultGravure: selectedService == .dmm)
         }
     }
 
@@ -202,11 +203,11 @@ private struct DiscoveryFeedScreen: View {
     private var moreURL: URL {
         switch (feed, selectedService) {
         case (.ranking, .dmm):
-            return URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!
+            return URL(string: "https://tv.dmm.com/vod/restrict/list/?viewing_types=PPV&sort=RANK")!
         case (.ranking, .fanza):
             return URL(string: "https://video.dmm.co.jp/av/ranking/?term=realtime")!
         case (.recommendations, .dmm):
-            return URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!
+            return URL(string: "https://tv.dmm.com/vod/restrict/ranking/")!
         default:
             return URL(string: "https://video.dmm.co.jp/av/list/?sort=recommended")!
         }

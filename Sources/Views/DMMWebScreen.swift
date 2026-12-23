@@ -8,12 +8,13 @@ struct DMMWebScreen: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var browser: DMMBrowserController
 
-    init(title: String, url: URL, closesOnLoginSuccess: Bool = false) {
+    init(title: String, url: URL, closesOnLoginSuccess: Bool = false, autoConfirmsAdultGravure: Bool = false) {
         self.title = title
         self.closesOnLoginSuccess = closesOnLoginSuccess
         _browser = StateObject(wrappedValue: DMMBrowserController(
             homeURL: url,
-            detectsLoginSuccess: closesOnLoginSuccess
+            detectsLoginSuccess: closesOnLoginSuccess,
+            autoConfirmsAdultGravure: autoConfirmsAdultGravure
         ))
     }
 

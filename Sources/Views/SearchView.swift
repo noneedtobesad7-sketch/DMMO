@@ -4,8 +4,12 @@ import SwiftUI
 /// 保留网页完整的关键词、类别、演员、厂商、系列与促销标签筛选。
 struct SearchView: View {
     @AppStorage("preferredOfficialSite") private var selectedServiceRaw = "dmm"
-    @StateObject private var browser = DMMBrowserController(homeURL: URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!)
+    @StateObject private var browser = DMMBrowserController(
+        homeURL: URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!,
+        autoConfirmsAdultGravure: true
+    )
     @State private var didAppear = false
+    @State private var morePage: OfficialItemPage?
 
     private var selectedService: DMMService {
         DMMService(rawValue: selectedServiceRaw) ?? .dmm
@@ -38,12 +42,31 @@ struct SearchView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Text(L10n.t("搜索"))
-                    .font(.system(size: 25, weight: .bold))
-                    .foregroundStyle(.white)
+                Button {
+                    morePage = OfficialItemPage(url: searchURL)
+                } label: {
+                    Text(L10n.t("更多"))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityHint(L10n.t("打开当前来源的官方完整页面"))
+            }
+
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    browser.reload()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityLabel(L10n.t("刷新当前官方页面"))
             }
         }
         .appNavigationBar()
+        .fullScreenCover(item: $morePage) { page in
+            DMMWebScreen(title: L10n.t("更多"), url: page.url, autoConfirmsAdultGravure: selectedService == .dmm)
+        }
         .onAppear {
             guard !didAppear else { return }
             didAppear = true
