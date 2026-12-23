@@ -69,7 +69,10 @@ final class LibraryPageLoader: NSObject {
 
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.loadID == newID else { return }
-            self.finish(.failure("读取 DMM 官方已购列表超时，请检查网络后重试。"))
+            self.finish(.failure(L10n.t(
+                "读取 DMM 官方已购列表超时，请检查网络后重试。",
+                "DMM公式の購入済み一覧の読み込みがタイムアウトしました。通信状況を確認して再試行してください。"
+            )))
         }
         timeoutWorkItem = timeout
         DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: timeout)
@@ -162,8 +165,14 @@ final class LibraryPageLoader: NSObject {
                 if self.readValidJSON {
                     self.tryNextCandidate(after: .success([]), for: id)
                 } else {
-                    let detail = self.lastScriptErrorDescription ?? "未能从官方页面取得数据。"
-                    self.tryNextCandidate(after: .failure("读取官方已购列表失败：\(detail)"), for: id)
+                    let detail = self.lastScriptErrorDescription ?? L10n.t(
+                        "未能从官方页面取得数据。",
+                        "公式ページからデータを取得できませんでした。"
+                    )
+                    self.tryNextCandidate(after: .failure(L10n.t(
+                        "读取官方已购列表失败：\(detail)",
+                        "公式の購入済み一覧の読み取りに失敗しました：\(detail)"
+                    )), for: id)
                 }
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -419,13 +428,19 @@ extension LibraryPageLoader: WKNavigationDelegate {
     ) {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
-        tryNextCandidate(after: .failure("无法打开官方已购列表：\(error.localizedDescription)"), for: loadID)
+        tryNextCandidate(after: .failure(L10n.t(
+            "无法打开官方已购列表：\(error.localizedDescription)",
+            "公式の購入済み一覧を開けません：\(error.localizedDescription)"
+        )), for: loadID)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
-        tryNextCandidate(after: .failure("读取官方已购列表失败：\(error.localizedDescription)"), for: loadID)
+        tryNextCandidate(after: .failure(L10n.t(
+            "读取官方已购列表失败：\(error.localizedDescription)",
+            "公式の購入済み一覧の読み取りに失敗しました：\(error.localizedDescription)"
+        )), for: loadID)
     }
 }
 

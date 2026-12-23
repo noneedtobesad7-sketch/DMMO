@@ -2,27 +2,51 @@ import Foundation
 import SwiftUI
 
 enum MediaType: String, CaseIterable, Identifiable {
-    case video = "视频"
-    case gravure = "写真"
+    case video
+    case gravure
 
     var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .video: return L10n.t("视频")
+        case .gravure: return L10n.t("写真")
+        }
+    }
 }
 
 enum LibraryFilter: String, CaseIterable, Identifiable {
-    case all = "全部商品"
-    case myList = "我的列表"
-    case favorites = "已收藏"
-    case history = "观看历史"
+    case all
+    case myList
+    case favorites
+    case history
 
     var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .all: return L10n.t("全部商品")
+        case .myList: return L10n.t("我的列表")
+        case .favorites: return L10n.t("已收藏")
+        case .history: return L10n.t("观看历史")
+        }
+    }
 }
 
 enum SortOrder: String, CaseIterable, Identifiable {
-    case purchaseOrder = "按购买时间（新→旧）"
-    case title = "按标题"
-    case runtime = "按时长"
+    case purchaseOrder
+    case title
+    case runtime
 
     var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .purchaseOrder: return L10n.t("按购买时间（新→旧）")
+        case .title: return L10n.t("按标题")
+        case .runtime: return L10n.t("按时长")
+        }
+    }
 }
 
 struct PurchasedItem: Identifiable {
@@ -41,7 +65,7 @@ struct PurchasedItem: Identifiable {
     /// 非空表示这一行来自 DMM 官方已购列表；样本行的来源为空。
     var sourceURL: URL? = nil
     var thumbnailURL: URL? = nil
-    var detailText: String? = nil
+    var sourceService: DMMService? = nil
 
     var partCount: Int {
         max(downloadSizesMB.count, 1)

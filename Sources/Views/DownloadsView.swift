@@ -3,7 +3,7 @@ import SwiftUI
 struct DownloadsView: View {
     var body: some View {
         VStack(spacing: 0) {
-            Text("暂无已下载的作品。")
+            Text(L10n.t("暂无已下载的作品。"))
                 .font(.system(size: 16))
                 .foregroundStyle(Color.textSecondary)
                 .padding(.top, 28)
@@ -17,7 +17,7 @@ struct DownloadsView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Text("已下载视频")
+                Text(L10n.t("已下载视频"))
                     .font(.system(size: 25, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -30,7 +30,7 @@ struct DownloadsView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
                 }
-                .accessibilityLabel("文件夹")
+                .accessibilityLabel(L10n.t("文件夹"))
 
                 Button {
                     // 占位：有下载内容后再加入排序。
@@ -39,7 +39,7 @@ struct DownloadsView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
                 }
-                .accessibilityLabel("排序")
+                .accessibilityLabel(L10n.t("排序"))
             }
         }
         .appNavigationBar()

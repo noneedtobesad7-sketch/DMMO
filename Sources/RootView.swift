@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @StateObject private var store = LibraryStore()
     @State private var selectedTab: AppTab = .purchased
+    @AppStorage("appLanguage") private var appLanguageRaw = AppLanguage.simplifiedChinese.rawValue
 
     var body: some View {
         ZStack {
@@ -33,6 +34,9 @@ struct RootView: View {
         .preferredColorScheme(.light)
         .task {
             store.prepare()
+        }
+        .onChange(of: appLanguageRaw) { _, _ in
+            store.refreshSampleLocalization()
         }
     }
 }

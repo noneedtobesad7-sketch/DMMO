@@ -161,7 +161,7 @@ struct PlayerView: View {
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("返回")
+            .accessibilityLabel(L10n.t("返回"))
 
             Spacer(minLength: 4)
 
@@ -171,7 +171,7 @@ struct PlayerView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
-                Text("原型 · 示例视频")
+                Text(L10n.t("原型 · 示例视频"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white.opacity(0.65))
             }
@@ -186,7 +186,7 @@ struct PlayerView: View {
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("投屏（尚不可用）")
+            .accessibilityLabel(L10n.t("投屏（尚不可用）"))
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -208,7 +208,7 @@ struct PlayerView: View {
                     in: 0...max(model.duration, 1)
                 )
                 .tint(.white)
-                .accessibilityLabel("播放进度")
+                .accessibilityLabel(L10n.t("播放进度"))
 
                 Text(formatTime(model.duration))
                     .font(.system(size: 12, weight: .medium))
@@ -226,7 +226,7 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("后退 10 秒")
+                .accessibilityLabel(L10n.t("后退 10 秒"))
 
                 Spacer()
 
@@ -238,7 +238,7 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(model.isPlaying ? "暂停" : "播放")
+                .accessibilityLabel(model.isPlaying ? L10n.t("暂停") : L10n.t("播放"))
 
                 Spacer()
 
@@ -250,7 +250,7 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("快进 10 秒")
+                .accessibilityLabel(L10n.t("快进 10 秒"))
 
                 Spacer()
 
@@ -262,7 +262,7 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("播放器设置（尚不可用）")
+                .accessibilityLabel(L10n.t("播放器设置（尚不可用）"))
             }
             .padding(.horizontal, 24)
         }

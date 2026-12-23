@@ -1,11 +1,6 @@
 import Foundation
 import SwiftUI
 
-private struct RemotePage: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
 struct PurchasedView: View {
     @EnvironmentObject private var store: LibraryStore
 
@@ -14,7 +9,6 @@ struct PurchasedView: View {
     @State private var searchText = ""
     @State private var isSearching = false
     @State private var sortOrder: SortOrder = .purchaseOrder
-    @State private var remotePage: RemotePage?
 
     private var filteredItems: [PurchasedItem] {
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -69,16 +63,14 @@ struct PurchasedView: View {
                     .frame(height: 0.5)
 
                 if filteredItems.isEmpty {
-                    Text("暂无符合条件的商品。")
+                    Text(L10n.t("暂无符合条件的商品。"))
                         .font(.system(size: 15))
                         .foregroundStyle(Color.textSecondary)
                         .padding(.top, 48)
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(filteredItems) { item in
-                            PurchasedRow(item: item) { url in
-                                remotePage = RemotePage(url: url)
-                            }
+                            PurchasedRow(item: item)
 
                             Rectangle()
                                 .fill(Color.appSeparator)
@@ -96,7 +88,7 @@ struct PurchasedView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Text("已购商品")
+                Text(L10n.t("已购商品"))
                     .font(.system(size: 25, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -112,7 +104,7 @@ struct PurchasedView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
                 }
-                .accessibilityLabel(isSearching ? "关闭搜索" : "搜索")
+                .accessibilityLabel(isSearching ? L10n.t("关闭搜索") : L10n.t("搜索"))
 
                 Menu {
                     ForEach(SortOrder.allCases) { order in
@@ -120,9 +112,9 @@ struct PurchasedView: View {
                             sortOrder = order
                         } label: {
                             if sortOrder == order {
-                                Label(order.rawValue, systemImage: "checkmark")
+                                Label(order.displayName, systemImage: "checkmark")
                             } else {
-                                Text(order.rawValue)
+                                Text(order.displayName)
                             }
                         }
                     }
@@ -131,15 +123,12 @@ struct PurchasedView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
                 }
-                .accessibilityLabel("排序")
+                .accessibilityLabel(L10n.t("排序"))
             }
         }
         .appNavigationBar()
         .navigationDestination(for: UUID.self) { id in
             ViewingMethodView(itemID: id)
-        }
-        .fullScreenCover(item: $remotePage) { page in
-            DMMWebScreen(title: "DMM 官方作品", url: page.url)
         }
     }
 
@@ -149,7 +138,7 @@ struct PurchasedView: View {
         case .sample:
             bannerRow(
                 icon: "info.circle",
-                text: "当前为样本界面。在「设置」登录 DMM 后可读取官方已购列表。",
+                text: L10n.t("当前为样本界面。在「设置」登录 DMM 后可读取官方已购列表。"),
                 tint: Color.textSecondary
             )
 
@@ -158,7 +147,7 @@ struct PurchasedView: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(Color.appBlue)
-                Text("正在同时读取 DMM.com 与 FANZA 官方已购列表…")
+                Text(L10n.t("正在同时读取 DMM.com 与 FANZA 官方已购列表…"))
                     .font(.system(size: 13))
                     .foregroundStyle(Color.textSecondary)
                 Spacer(minLength: 0)
@@ -168,7 +157,10 @@ struct PurchasedView: View {
             .background(Color.sectionBackground)
 
         case .official(let dmmCount, let fanzaCount, let notice):
-            let summary = "已同时检查官方已购列表：DMM.com \(dmmCount) 件 · FANZA \(fanzaCount) 件。点击作品将打开对应官方页面。"
+            let summary = L10n.t(
+                "已同时检查官方已购列表：DMM.com \(dmmCount) 件 · FANZA \(fanzaCount) 件。点击作品进入观看方式页，再从官方页面观看。",
+                "公式の購入済み一覧を同時に確認：DMM.com \(dmmCount)件・FANZA \(fanzaCount)件。作品をタップすると視聴方法ページを開き、そこから公式ページで視聴できます。"
+            )
             if let notice {
                 bannerRow(
                     icon: "exclamationmark.triangle.fill",
@@ -192,7 +184,7 @@ struct PurchasedView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("重试") {
+                    Button(L10n.t("重试")) {
                         store.syncPurchased()
                     }
                     .font(.system(size: 13, weight: .semibold))
@@ -225,7 +217,7 @@ struct PurchasedView: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Color.textSecondary)
 
-            TextField("搜索标题", text: $searchText)
+            TextField(L10n.t("搜索标题"), text: $searchText)
                 .font(.system(size: 16))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
@@ -238,7 +230,7 @@ struct PurchasedView: View {
                         .foregroundStyle(Color.textSecondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("清空搜索内容")
+                .accessibilityLabel(L10n.t("清空搜索内容"))
             }
         }
         .padding(10)
@@ -257,7 +249,7 @@ struct PurchasedView: View {
                     selectedCategory = type
                 } label: {
                     VStack(spacing: 0) {
-                        Text(type.rawValue)
+                        Text(type.displayName)
                             .font(.system(size: 17, weight: selectedCategory == type ? .semibold : .regular))
                             .foregroundStyle(selectedCategory == type ? Color.appBlue : Color.textSecondary)
                             .frame(maxWidth: .infinity)
@@ -285,7 +277,7 @@ struct PurchasedView: View {
                     Button {
                         selectedFilter = filter
                     } label: {
-                        Text(filter.rawValue)
+                        Text(filter.displayName)
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(selectedFilter == filter ? Color.white : Color.textSecondary)
                             .fixedSize()
@@ -313,7 +305,7 @@ struct PurchasedView: View {
 
     private var itemCountRow: some View {
         HStack {
-            Text("商品数：\(filteredItems.count)")
+            Text(L10n.t("商品数：\(filteredItems.count)", "商品数：\(filteredItems.count)"))
                 .font(.system(size: 16))
                 .foregroundStyle(Color.textSecondary)
             Spacer()

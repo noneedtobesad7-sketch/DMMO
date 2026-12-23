@@ -16,7 +16,7 @@ struct PlaceholderThumbnail: View {
                 .foregroundStyle(.white.opacity(0.85))
         }
         .overlay(alignment: .bottomTrailing) {
-            Text("示例")
+            Text(L10n.t("示例"))
                 .font(.system(size: 8, weight: .bold))
                 .foregroundStyle(.white.opacity(0.7))
                 .padding(4)

@@ -3,7 +3,6 @@ import SwiftUI
 struct PurchasedRow: View {
     @EnvironmentObject private var store: LibraryStore
     let item: PurchasedItem
-    let onOpenRemote: (URL) -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -16,22 +15,12 @@ struct PurchasedRow: View {
                     .frame(width: 28, height: 44)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(item.isFavorite ? "取消收藏" : "加入收藏")
+            .accessibilityLabel(item.isFavorite ? L10n.t("取消收藏") : L10n.t("加入收藏"))
 
-            if let sourceURL = item.sourceURL {
-                Button {
-                    onOpenRemote(sourceURL)
-                } label: {
-                    rowContent
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("在 DMM 官方页面打开这件作品")
-            } else {
-                NavigationLink(value: item.id) {
-                    rowContent
-                }
-                .buttonStyle(.plain)
+            NavigationLink(value: item.id) {
+                rowContent
             }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -79,9 +68,12 @@ struct PurchasedRow: View {
     }
 
     private var subtitleText: String {
-        if let detailText = item.detailText {
-            return detailText
+        if let service = item.sourceService {
+            return L10n.t(
+                "来自 \(service.displayName) 官方已购列表",
+                "\(service.displayName)の公式購入済み一覧から"
+            )
         }
-        return item.isSample ? "观看期限：永久" : "来自官方已购列表"
+        return item.isSample ? L10n.t("观看期限：永久") : L10n.t("来自官方已购列表")
     }
 }

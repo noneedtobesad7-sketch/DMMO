@@ -76,7 +76,10 @@ final class DMMBrowserController: NSObject, ObservableObject {
     /// Loads an official DMM group URL. Non-DMM top-level navigation is rejected.
     func load(_ url: URL) {
         guard DMMService.isOfficial(url) else {
-            errorMessage = "DMMO 只显示 DMM 集团的官方站点。"
+            errorMessage = L10n.t(
+                "DMMO 只显示 DMM 集团的官方站点。",
+                "DMMOはDMMグループの公式サイトのみを表示します。"
+            )
             return
         }
 
@@ -212,7 +215,10 @@ extension DMMBrowserController: WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         isLoading = false
-        errorMessage = "网页显示进程已终止，请重新加载。"
+        errorMessage = L10n.t(
+            "网页显示进程已终止，请重新加载。",
+            "ページ表示プロセスが終了しました。再読み込みしてください。"
+        )
     }
 }
 

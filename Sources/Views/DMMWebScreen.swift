@@ -31,14 +31,14 @@ struct DMMWebScreen: View {
                     ProgressView(value: browser.progress)
                         .progressViewStyle(.linear)
                         .tint(Color.appBlue)
-                        .accessibilityLabel("加载中")
+                        .accessibilityLabel(L10n.t("加载中"))
                 }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("关闭") {
+                    Button(L10n.t("关闭")) {
                         dismiss()
                     }
                     .font(.system(size: 16, weight: .semibold))
@@ -50,7 +50,7 @@ struct DMMWebScreen: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                     }
-                    .accessibilityLabel("重新加载")
+                    .accessibilityLabel(L10n.t("重新加载"))
                 }
             }
             .appNavigationBar()

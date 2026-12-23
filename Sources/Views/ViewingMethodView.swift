@@ -1,6 +1,11 @@
 import Foundation
 import SwiftUI
 
+private struct OfficialItemPage: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct ViewingMethodView: View {
     let itemID: UUID
 
@@ -10,6 +15,7 @@ struct ViewingMethodView: View {
     @State private var streamingQuality = ""
     @State private var downloadQuality = ""
     @State private var playbackSelection: PlaybackSelection?
+    @State private var officialPage: OfficialItemPage?
     @State private var showDownloadAlert = false
 
     private var item: PurchasedItem? {
@@ -21,7 +27,7 @@ struct ViewingMethodView: View {
             if let item = item {
                 content(for: item)
             } else {
-                Text("未找到该作品")
+                Text(L10n.t("未找到该作品"))
                     .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.white)
@@ -38,13 +44,13 @@ struct ViewingMethodView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.left")
                             .font(.system(size: 20, weight: .semibold))
-                        Text("选择观看方式")
+                        Text(L10n.t("选择观看方式"))
                             .font(.system(size: 23, weight: .bold))
                     }
                     .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("返回")
+                .accessibilityLabel(L10n.t("返回"))
             }
 
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -57,7 +63,7 @@ struct ViewingMethodView: View {
                             .foregroundStyle(.white)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(item.isFavorite ? "取消收藏" : "加入收藏")
+                    .accessibilityLabel(item.isFavorite ? L10n.t("取消收藏") : L10n.t("加入收藏"))
                 }
             }
         }
@@ -74,10 +80,13 @@ struct ViewingMethodView: View {
         .fullScreenCover(item: $playbackSelection) { selection in
             PlayerView(selection: selection)
         }
-        .alert("下载", isPresented: $showDownloadAlert) {
-            Button("好", role: .cancel) {}
+        .fullScreenCover(item: $officialPage) { page in
+            DMMWebScreen(title: L10n.t("官方观看页面"), url: page.url)
+        }
+        .alert(L10n.t("下载"), isPresented: $showDownloadAlert) {
+            Button(L10n.t("好"), role: .cancel) {}
         } message: {
-            Text("此原型尚未实现下载功能。")
+            Text(L10n.t("此原型尚未实现下载功能。"))
         }
     }
 
@@ -87,10 +96,10 @@ struct ViewingMethodView: View {
             VStack(alignment: .leading, spacing: 0) {
                 itemHeader(for: item)
 
-                sectionHeader("在线播放")
+                sectionHeader(L10n.t("在线播放"))
                 streamingSection(for: item)
 
-                sectionHeader("下载")
+                sectionHeader(L10n.t("下载"))
                 downloadSection(for: item)
 
                 Color.clear
@@ -102,7 +111,7 @@ struct ViewingMethodView: View {
 
     private func itemHeader(for item: PurchasedItem) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            PlaceholderThumbnail(palette: item.palette)
+            thumbnail(for: item)
                 .frame(width: 100, height: 138)
                 .clipShape(RoundedRectangle(cornerRadius: 2))
 
@@ -116,11 +125,14 @@ struct ViewingMethodView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("时长：\(item.runtimeMinutes) 分钟")
+                Text(L10n.t(
+                    "时长：\(item.runtimeMinutes) 分钟",
+                    "収録時間：\(item.runtimeMinutes)分"
+                ))
                     .font(.system(size: 14))
                     .foregroundStyle(Color.textSecondary)
 
-                Text("示例内容 · 非真实已购记录")
+                Text(L10n.t("示例内容 · 非真实已购记录"))
                     .font(.system(size: 12))
                     .foregroundStyle(Color.textSecondary)
             }
@@ -133,6 +145,15 @@ struct ViewingMethodView: View {
 
     @ViewBuilder
     private func streamingSection(for item: PurchasedItem) -> some View {
+        if item.isSample {
+            sampleStreamingSection(for: item)
+        } else {
+            officialStreamingSection(for: item)
+        }
+    }
+
+    @ViewBuilder
+    private func sampleStreamingSection(for item: PurchasedItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Menu {
                 ForEach(item.streamingQualities, id: \.self) { quality in
@@ -150,7 +171,7 @@ struct ViewingMethodView: View {
                 .foregroundStyle(Color.appBlue)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("在线播放画质")
+            .accessibilityLabel(L10n.t("在线播放画质"))
 
             HStack(spacing: 10) {
                 ForEach(1...item.partCount, id: \.self) { part in
@@ -163,7 +184,7 @@ struct ViewingMethodView: View {
                                 : streamingQuality
                         )
                     } label: {
-                        Text("第 \(part) 段")
+                        Text(L10n.t("第 \(part) 段", "パート \(part)"))
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .frame(maxWidth: .infinity)
@@ -174,7 +195,10 @@ struct ViewingMethodView: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("播放示例视频第 \(part) 段")
+                    .accessibilityLabel(L10n.t(
+                        "播放示例视频第 \(part) 段",
+                        "サンプル動画のパート\(part)を再生"
+                    ))
                 }
             }
         }
@@ -186,6 +210,85 @@ struct ViewingMethodView: View {
 
     @ViewBuilder
     private func downloadSection(for item: PurchasedItem) -> some View {
+        if item.isSample {
+            sampleDownloadSection(for: item)
+        } else {
+            officialDownloadSection(for: item)
+        }
+    }
+
+    @ViewBuilder
+    private func officialStreamingSection(for item: PurchasedItem) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "play.rectangle.fill")
+                    .foregroundStyle(Color.appBlue)
+                Text(L10n.t("官方网页播放"))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.black)
+                Spacer(minLength: 0)
+                if !item.qualityBadge.isEmpty {
+                    QualityBadge(text: item.qualityBadge)
+                }
+            }
+
+            Button {
+                if let sourceURL = item.sourceURL {
+                    officialPage = OfficialItemPage(url: sourceURL)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "play.fill")
+                    Text(L10n.t("前往 DMM 官方页面观看"))
+                        .font(.system(size: 17, weight: .semibold))
+                }
+                .foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 46)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.appBlue)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.t("打开该作品的 DMM 官方页面"))
+
+            Text(L10n.t("真实已购作品沿用样本界面的观看方式页，但实际播放、登录校验和 DRM 由 DMM 官方页面负责；应用内播放器只演示 Apple 示例视频。"))
+                .font(.system(size: 13))
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white)
+    }
+
+    @ViewBuilder
+    private func officialDownloadSection(for item: PurchasedItem) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text(L10n.t("真实作品的离线下载由 DMM 官方页面或官方 App 提供。"))
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color.black)
+            } icon: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(Color.appBlue)
+            }
+
+            Text(L10n.t("此原型不下载真实作品，也不会把官方内容交给应用内演示播放器。"))
+                .font(.system(size: 13))
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white)
+    }
+
+    @ViewBuilder
+    private func sampleDownloadSection(for item: PurchasedItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Menu {
                 ForEach(item.downloadQualities, id: \.self) { quality in
@@ -203,7 +306,7 @@ struct ViewingMethodView: View {
                 .foregroundStyle(Color.appBlue)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("下载画质")
+            .accessibilityLabel(L10n.t("下载画质"))
 
             HStack(alignment: .top, spacing: 10) {
                 ForEach(0..<item.downloadSizesMB.count, id: \.self) { index in
@@ -214,7 +317,7 @@ struct ViewingMethodView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "arrow.down.circle")
                                     .font(.system(size: 20, weight: .semibold))
-                                Text("第 \(index + 1) 段")
+                                Text(L10n.t("第 \(index + 1) 段", "パート \(index + 1)"))
                                     .font(.system(size: 16, weight: .semibold))
                             }
                             .foregroundStyle(Color.appBlue)
@@ -226,16 +329,22 @@ struct ViewingMethodView: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("下载第 \(index + 1) 段，示例占位")
+                        .accessibilityLabel(L10n.t(
+                            "下载第 \(index + 1) 段，示例占位",
+                            "パート\(index + 1)をダウンロード（サンプル表示）"
+                        ))
 
-                        Text("约 \(item.downloadSizesMB[index]) MB")
+                        Text(L10n.t(
+                            "约 \(item.downloadSizesMB[index]) MB",
+                            "約\(item.downloadSizesMB[index]) MB"
+                        ))
                             .font(.system(size: 12))
                             .foregroundStyle(Color.textSecondary)
                     }
                 }
             }
 
-            Text("下载按钮仅为原型占位，不会实际下载。")
+            Text(L10n.t("下载按钮仅为原型占位，不会实际下载。"))
                 .font(.system(size: 12))
                 .foregroundStyle(Color.textSecondary)
         }
@@ -243,6 +352,15 @@ struct ViewingMethodView: View {
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white)
+    }
+
+    @ViewBuilder
+    private func thumbnail(for item: PurchasedItem) -> some View {
+        if let url = item.thumbnailURL {
+            RemoteThumbnailView(url: url, palette: item.palette)
+        } else {
+            PlaceholderThumbnail(palette: item.palette)
+        }
     }
 
     private func sectionHeader(_ title: String) -> some View {

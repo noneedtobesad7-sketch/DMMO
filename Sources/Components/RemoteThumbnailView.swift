@@ -11,7 +11,9 @@ struct RemoteThumbnailView: View {
             case .success(let image):
                 image
                     .resizable()
-                    .scaledToFill()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(gradient)
             case .failure:
                 fallback
             case .empty:
@@ -28,15 +30,19 @@ struct RemoteThumbnailView: View {
 
     private var fallback: some View {
         ZStack {
-            LinearGradient(
-                colors: palette,
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            gradient
 
             Image(systemName: "photo")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.85))
         }
+    }
+
+    private var gradient: LinearGradient {
+        LinearGradient(
+            colors: palette,
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 }

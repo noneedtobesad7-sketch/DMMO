@@ -15,17 +15,26 @@ final class LibraryStore: ObservableObject {
     @Published var items: [PurchasedItem]
     @Published private(set) var syncState: LibrarySyncState = .sample
 
-    private let sampleItems: [PurchasedItem]
+    private var sampleItems: [PurchasedItem]
     private let loaderDMM = LibraryPageLoader()
     private let loaderFANZA = LibraryPageLoader()
     private var pendingResults: [DMMService: LibraryFetchResult] = [:]
     private var activeRequestID = UUID()
 
     init() {
-        let samples: [PurchasedItem] = [
+        let samples = Self.makeSampleItems()
+        self.sampleItems = samples
+        self.items = samples
+    }
+
+    private static func makeSampleItems() -> [PurchasedItem] {
+        [
             PurchasedItem(
                 id: UUID(),
-                title: "【VR】示例作品 1 ～已购列表两行标题展示测试～",
+                title: L10n.t(
+                    "【VR】示例作品 1 ～已购列表两行标题展示测试～",
+                    "【VR】サンプル作品 1 ～購入済みリストの2行タイトル表示テスト～"
+                ),
                 mediaType: .video,
                 qualityBadge: "HQ",
                 runtimeMinutes: 84,
@@ -36,13 +45,16 @@ final class LibraryStore: ObservableObject {
                 isFavorite: false,
                 isInMyList: true,
                 isInHistory: true,
-                streamingQualities: ["HQ 画质", "UHQ 画质", "标准画质"],
+                streamingQualities: [L10n.t("HQ 画质"), L10n.t("UHQ 画质"), L10n.t("标准画质")],
                 downloadQualities: ["UHQ", "HQ"],
                 downloadSizesMB: [8302, 5085, 6581]
             ),
             PurchasedItem(
                 id: UUID(),
-                title: "【HD】示例作品 2 ～列表展示与收藏按钮测试～",
+                title: L10n.t(
+                    "【HD】示例作品 2 ～列表展示与收藏按钮测试～",
+                    "【HD】サンプル作品 2 ～リスト表示とお気に入りボタンの確認～"
+                ),
                 mediaType: .video,
                 qualityBadge: "HD",
                 runtimeMinutes: 60,
@@ -53,13 +65,16 @@ final class LibraryStore: ObservableObject {
                 isFavorite: true,
                 isInMyList: true,
                 isInHistory: false,
-                streamingQualities: ["HQ 画质", "标准画质"],
+                streamingQualities: [L10n.t("HQ 画质"), L10n.t("标准画质")],
                 downloadQualities: ["UHQ"],
                 downloadSizesMB: [3200, 2800]
             ),
             PurchasedItem(
                 id: UUID(),
-                title: "【HQ】示例作品 3 ～写真分类展示测试～",
+                title: L10n.t(
+                    "【HQ】示例作品 3 ～写真分类展示测试～",
+                    "【HQ】サンプル作品 3 ～グラビアタブの表示確認～"
+                ),
                 mediaType: .gravure,
                 qualityBadge: "HQ",
                 runtimeMinutes: 45,
@@ -70,13 +85,19 @@ final class LibraryStore: ObservableObject {
                 isFavorite: false,
                 isInMyList: false,
                 isInHistory: true,
-                streamingQualities: ["HQ 画质"],
+                streamingQualities: [L10n.t("HQ 画质")],
                 downloadQualities: ["UHQ"],
                 downloadSizesMB: [5120]
             )
         ]
-        self.sampleItems = samples
-        self.items = samples
+    }
+
+    /// 切换应用语言时，样本标题与已登录提示也应立即换成当前语言。
+    func refreshSampleLocalization() {
+        sampleItems = Self.makeSampleItems()
+        if items.allSatisfy({ $0.isSample }) {
+            items = sampleItems
+        }
     }
 
     /// 应用启动时同时尝试恢复两边已登录的官方列表；都未登录时静默保留样本。
@@ -123,17 +144,29 @@ final class LibraryStore: ObservableObject {
                 let mapped = mapRecords(records, service: service)
                 byService[service] = mapped
                 if mapped.isEmpty {
-                    problems.append("\(service.displayName)：官方已购列表为空")
+                    problems.append(L10n.t(
+                        "\(service.displayName)：官方已购列表为空",
+                        "\(service.displayName)：公式の購入済み一覧は空です"
+                    ))
                 }
             case .notLoggedIn:
                 byService[service] = []
-                problems.append("\(service.displayName)：尚未登录或登录状态未生效")
+                problems.append(L10n.t(
+                    "\(service.displayName)：尚未登录或登录状态未生效",
+                    "\(service.displayName)：未ログイン、またはログイン状態が反映されていません"
+                ))
             case .ageVerificationRequired:
                 byService[service] = []
-                problems.append("\(service.displayName)：需要先完成年龄确认")
+                problems.append(L10n.t(
+                    "\(service.displayName)：需要先完成年龄确认",
+                    "\(service.displayName)：先に年齢確認を完了する必要があります"
+                ))
             case .unexpectedPage:
                 byService[service] = []
-                problems.append("\(service.displayName)：官方页面跳到了未预期位置")
+                problems.append(L10n.t(
+                    "\(service.displayName)：官方页面跳到了未预期位置",
+                    "\(service.displayName)：公式ページが予期しない場所へ移動しました"
+                ))
             case .failure(let message):
                 byService[service] = []
                 problems.append("\(service.displayName)：\(message)")
@@ -155,10 +188,16 @@ final class LibraryStore: ObservableObject {
                 syncState = .sample
             } else {
                 let details = problems.isEmpty
-                    ? "官方已购列表为空或没有返回可显示的作品"
+                    ? L10n.t(
+                        "官方已购列表为空或没有返回可显示的作品",
+                        "公式の購入済み一覧が空、または表示できる作品が返されませんでした"
+                    )
                     : problems.joined(separator: "；")
                 syncState = .failure(
-                    "没有读取到已购作品。\(details)。请确认需要检查的站点已分别登录；若官方网页能看到作品，请把这条提示发给开发者。"
+                    L10n.t(
+                        "没有读取到已购作品。\(details)。请确认需要检查的站点已分别登录；若官方网页能看到作品，请把这条提示发给开发者。",
+                        "購入済み作品を読み取れませんでした。\(details)。確認する各サイトにログイン済みかご確認ください。公式ページでは作品が見える場合は、このメッセージを開発者へお知らせください。"
+                    )
                 )
             }
             return
@@ -225,7 +264,7 @@ final class LibraryStore: ObservableObject {
             downloadSizesMB: [],
             sourceURL: sourceURL,
             thumbnailURL: thumbnailURL,
-            detailText: "来自 \(service.displayName) 官方已购列表"
+            sourceService: service
         )
     }
 
