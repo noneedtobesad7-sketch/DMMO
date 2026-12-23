@@ -4,7 +4,7 @@ DMMO 是一个面向个人自用的 iOS 27+ SwiftUI 应用：主界面保留 DMM
 
 ## 当前版本
 
-- 版本：0.3.0（build 5）
+- 版本：0.3.1（build 6）
 - Bundle ID：`com.noneedtobesad7.dmmo`
 - 最低系统：iOS 27.0
 - 目标设备：iPhone
@@ -39,7 +39,9 @@ DMMO 不自行绘制账号密码表单，不读取、代填或上传凭据。登
 
 - 每次刷新用两个隐藏 `WKWebView` **同时检查**两边的正确官方已购页面：DMM.com 使用 `https://www.dmm.com/digital/-/mylibrary/=/page=1/`；FANZA 视频使用新版 `https://video.dmm.co.jp/mylibrary/`。旧版误用的 `www.dmm.co.jp/digital/-/mylibrary/search/` 是搜索／推荐页，已彻底移除。
 - 两边的成功结果合并到已购页，并在顶部分别显示 DMM.com 与 FANZA 的件数；一边未登录、需要年龄确认或失败，不会清掉另一边的作品，而会在状态条里说明。未登录时默认仍显示样本，不会把推荐商品当作已购记录。
-- 仅在正确的官方已购页面已经渲染出的 DOM 中读取作品链接、标题、封面地址，以及可见时识别到的画质标记和时长；不调用 DMM 的私有接口。解析器还会排除标题为「あなたと好みが似た人が見ている商品」等推荐架所在的整块容器。
+- **FANZA 优先读取页面自己加载的已购数据**：新版视频站是 Next.js SPA，作品由页面自己的请求加载后渲染。隐藏页在文档开始加载前安装只读观察器，只接收 `mylibraryList`／`contentViewingRightsSummaryList` 这两种已购结果；搜索用的 `searchContentViewingRightsSummaryList` 与推荐架忽略。这里不主动构造或调用私有 API，只读取官方页面为了显示已购列表已经收到的数据。
+- 观察器使用官方返回的 `content.title`、`content.packageImage`、`highestQualityGroup` 和作品 ID 生成样本界面需要的标题、封面、画质标记与官方详情链接；作品链接按官方新版 `/av/content/`、`/amateur/content/`、`/anime/content/`、`/cinema/content/`、`/vr/content/` 路径生成。没有收到这类数据时退回 DOM 读取。
+- DMM.com 的旧式已购页与 FANZA 兜底仍从已经渲染出的官方 DOM 中读取作品链接、标题、封面地址和可见标记；解析器还会排除标题为「あなたと好みが似た人が見ている商品」等推荐架所在的整块容器。
 - 读取到的作品替换样本行，沿用已购页的商品数、分类、筛选、搜索、排序、收藏按钮与列表行布局。未见到的画质／时长不会编造；筛选「我的列表」「观看历史」等仍以页面无法确认的字段显示为空。
 - 点击真实作品行会全屏打开该作品的 DMM 官方页面，观看、验证和播放仍由 DMM 官方网页负责。当前不把真实作品交给应用内演示播放器。
 - 目前读取的是已购列表第一页，最多 200 条。DMM 页面结构、登录跳转或反爬策略变化都可能让读取失败；这时会在已购页显示原因并保留样本／上次成功缓存。

@@ -22,6 +22,8 @@ enum LibraryFetchResult {
 /// 只读取页面已经渲染出来的标题、封面和链接，不调用私有 API，不接触播放/DRM 链路。
 @MainActor
 final class LibraryPageLoader: NSObject {
+    private static let captureMessageName = "dmmoLibraryCapture"
+
     private let webView: WKWebView
     private var completion: ((LibraryFetchResult) -> Void)?
     private var timeoutWorkItem: DispatchWorkItem?
@@ -37,9 +39,19 @@ final class LibraryPageLoader: NSObject {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+        let userContentController = WKUserContentController()
+        userContentController.addUserScript(
+            WKUserScript(
+                source: Self.captureJavaScript,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+        )
+        configuration.userContentController = userContentController
         self.webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.navigationDelegate = self
+        userContentController.add(self, name: Self.captureMessageName)
     }
 
     func load(service: DMMService, completion: @escaping (LibraryFetchResult) -> Void) {
@@ -160,6 +172,130 @@ final class LibraryPageLoader: NSObject {
             }
         }
     }
+
+    /// 在页面脚本之前安装只读观察器。FANZA 新版视频站是 Next.js SPA，
+    /// 已购内容由页面自己请求后渲染；这里只读取页面已经收到的响应，不主动调用 API。
+    private static let captureJavaScript = #"""
+    (() => {
+      if (window.__dmmoCaptureInstalled) return;
+      window.__dmmoCaptureInstalled = true;
+
+      const qualityBadge = (raw) => {
+        const value = String(raw || '').toUpperCase();
+        if (value === 'QUALITY_GROUP_4K') return '4K';
+        if (value === 'QUALITY_GROUP_HD') return 'HD';
+        if (value === 'QUALITY_GROUP_SD') return 'SD';
+        if (value === 'QUALITY_GROUP_VR_8K') return 'VR 8K';
+        if (value === 'QUALITY_GROUP_VR_HQ') return 'VR HQ';
+        if (value === 'QUALITY_GROUP_VR_STANDARD') return 'VR';
+        return '';
+      };
+
+      const pathFor = (content) => {
+        const floor = String(content.floor || '').toUpperCase();
+        const contentType = String(content.contentType || '').toUpperCase();
+        if (contentType === 'VR') return 'vr';
+        if (floor === 'AMATEUR') return 'amateur';
+        if (floor === 'ANIME') return 'anime';
+        if (floor === 'CINEMA') return 'cinema';
+        return 'av';
+      };
+
+      const toRecord = (item) => {
+        if (!item || typeof item !== 'object' || !item.content) return null;
+        const content = item.content;
+        const id = String(item.id || content.id || '').trim();
+        const title = String(content.title || '').trim();
+        if (!id || !title) return null;
+        const image = content.packageImage && (content.packageImage.largeUrl || content.packageImage.mediumUrl);
+        return {
+          title: title,
+          url: 'https://video.dmm.co.jp/' + pathFor(content) + '/content/?id=' + encodeURIComponent(id),
+          image: image || '',
+          badge: qualityBadge(item.highestQualityGroup),
+          category: 'video',
+          runtimeMinutes: 0
+        };
+      };
+
+      const sendFromResponse = (payload) => {
+        let root = payload;
+        if (typeof root === 'string') {
+          if (root.indexOf('ppvLibrary') < 0) return;
+          try { root = JSON.parse(root); } catch (_) { return; }
+        }
+        if (!root || typeof root !== 'object') return;
+
+        const primary = [];
+        const secondary = [];
+        const seenPrimary = new Set();
+        const seenSecondary = new Set();
+        const visit = (node, depth) => {
+          if (!node || typeof node !== 'object' || depth > 14) return;
+          if (Array.isArray(node)) {
+            for (const value of node) visit(value, depth + 1);
+            return;
+          }
+          for (const key of Object.keys(node)) {
+            const value = node[key];
+            // 只认已购列表本身。searchContentViewingRightsSummaryList 是搜索/推荐，不在白名单里。
+            if ((key === 'mylibraryList' || key === 'contentViewingRightsSummaryList') &&
+                value && Array.isArray(value.items)) {
+              const target = key === 'mylibraryList' ? primary : secondary;
+              const seen = key === 'mylibraryList' ? seenPrimary : seenSecondary;
+              for (const item of value.items) {
+                const record = toRecord(item);
+                if (record && !seen.has(record.url)) {
+                  seen.add(record.url);
+                  target.push(record);
+                }
+              }
+            }
+            visit(value, depth + 1);
+          }
+        };
+        visit(root, 0);
+
+        // Mylibrary 是完整已购列表；DeliveryNotice 等其他查询的摘要只在没有主列表时兜底。
+        const records = primary.length > 0 ? primary : secondary;
+        if (records.length > 0) {
+          try {
+            window.webkit.messageHandlers.dmmoLibraryCapture.postMessage(JSON.stringify(records));
+          } catch (_) {}
+        }
+      };
+
+      if (typeof window.fetch === 'function') {
+        const originalFetch = window.fetch;
+        window.fetch = function (...args) {
+          return originalFetch.apply(this, args).then((response) => {
+            try {
+              response.clone().text().then(sendFromResponse).catch(() => {});
+            } catch (_) {}
+            return response;
+          });
+        };
+      }
+
+      if (window.XMLHttpRequest && XMLHttpRequest.prototype) {
+        const originalOpen = XMLHttpRequest.prototype.open;
+        const originalSend = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (...args) {
+          this.__dmmoRequestURL = String(args[1] || '');
+          return originalOpen.apply(this, args);
+        };
+        XMLHttpRequest.prototype.send = function (...args) {
+          this.addEventListener('load', function () {
+            try {
+              const body = this.responseType === 'json' ? this.response : this.responseText;
+              sendFromResponse(body);
+            } catch (_) {}
+          });
+          return originalSend.apply(this, args);
+        };
+      }
+    })();
+    """#
 
     /// 只读 DOM 中的已购作品链接、标题、封面和可见标记。
     private static let extractorJavaScript = #"""
@@ -290,5 +426,23 @@ extension LibraryPageLoader: WKNavigationDelegate {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
         tryNextCandidate(after: .failure("读取官方已购列表失败：\(error.localizedDescription)"), for: loadID)
+    }
+}
+
+extension LibraryPageLoader: WKScriptMessageHandler {
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        guard message.name == Self.captureMessageName,
+              let body = message.body as? String,
+              let data = body.data(using: .utf8),
+              let records = try? JSONDecoder().decode([DMMLibraryRecord].self, from: data),
+              !records.isEmpty,
+              completion != nil
+        else {
+            return
+        }
+        finish(.success(records))
     }
 }
