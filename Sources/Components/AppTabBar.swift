@@ -1,15 +1,18 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case browse = "閲覧"
-    case settings = "設定"
+    case purchased = "已购"
+    case downloads = "下载"
+    case settings = "设置"
 
     var id: String { rawValue }
 
     var iconName: String {
         switch self {
-        case .browse:
+        case .purchased:
             return "play.rectangle.fill"
+        case .downloads:
+            return "arrow.down.to.line"
         case .settings:
             return "gearshape.fill"
         }
@@ -47,7 +50,7 @@ struct AppTabBar: View {
                     .accessibilityAddTraits(selection == tab ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 24)
             .background(
                 Color.tabBarBackground
                     .ignoresSafeArea(edges: .bottom)

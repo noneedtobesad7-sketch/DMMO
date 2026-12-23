@@ -10,7 +10,7 @@ struct WebLoadErrorView: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(Color.appBlue)
 
-            Text("ページを読み込めませんでした")
+            Text("页面加载失败")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.black)
                 .multilineTextAlignment(.center)
@@ -22,7 +22,7 @@ struct WebLoadErrorView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Button(action: retry) {
-                Text("再読み込み")
+                Text("重新加载")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)

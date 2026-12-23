@@ -1,0 +1,238 @@
+import Foundation
+import WebKit
+
+struct DMMLibraryRecord: Decodable {
+    let title: String
+    let url: String
+    let image: String
+    let badge: String
+    let category: String
+    let runtimeMinutes: Int
+}
+
+enum LibraryFetchResult {
+    case success([DMMLibraryRecord])
+    case notLoggedIn
+    case ageVerificationRequired
+    case unexpectedPage
+    case failure(String)
+}
+
+/// 用与官方登录页相同的持久 Cookie 读取「已购商品」官方页面。
+/// 只读取页面已经渲染出来的标题、封面和链接，不调用私有 API，不接触播放/DRM 链路。
+@MainActor
+final class LibraryPageLoader: NSObject {
+    private let webView: WKWebView
+    private var completion: ((LibraryFetchResult) -> Void)?
+    private var timeoutWorkItem: DispatchWorkItem?
+    private var loadID = UUID()
+    private var attempts = 0
+    private var readValidJSON = false
+    private var lastScriptErrorDescription: String?
+    private let maximumAttempts = 12
+
+    override init() {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+        self.webView = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        webView.navigationDelegate = self
+    }
+
+    func load(service: DMMService, completion: @escaping (LibraryFetchResult) -> Void) {
+        timeoutWorkItem?.cancel()
+        webView.stopLoading()
+
+        let newID = UUID()
+        loadID = newID
+        attempts = 0
+        readValidJSON = false
+        lastScriptErrorDescription = nil
+        self.completion = completion
+
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.loadID == newID else { return }
+            self.finish(.failure("读取 DMM 官方已购列表超时，请检查网络后重试。"))
+        }
+        timeoutWorkItem = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 35, execute: timeout)
+
+        webView.load(URLRequest(url: service.libraryURL))
+    }
+
+    private func finish(_ result: LibraryFetchResult) {
+        timeoutWorkItem?.cancel()
+        timeoutWorkItem = nil
+        let callback = completion
+        completion = nil
+        callback?(result)
+    }
+
+    private func classify(_ url: URL?) -> LibraryFetchResult? {
+        guard let url else { return nil }
+        let host = url.host?.lowercased() ?? ""
+        let path = url.path.lowercased()
+
+        if host == "accounts.dmm.com" || host == "accounts.dmm.co.jp" ||
+            path.contains("/service/login") {
+            return .notLoggedIn
+        }
+        if path.contains("age_check") {
+            return .ageVerificationRequired
+        }
+        if !DMMService.isOfficial(url) {
+            return .unexpectedPage
+        }
+        return nil
+    }
+
+    private func pollExtraction(for id: UUID) {
+        guard loadID == id, completion != nil else { return }
+
+        if let terminal = classify(webView.url) {
+            finish(terminal)
+            return
+        }
+
+        attempts += 1
+        webView.evaluateJavaScript(Self.extractorJavaScript) { [weak self] result, error in
+            guard let self, self.loadID == id, self.completion != nil else { return }
+
+            if let json = result as? String,
+               let data = json.data(using: .utf8),
+               let records = try? JSONDecoder().decode([DMMLibraryRecord].self, from: data) {
+                self.readValidJSON = true
+                self.lastScriptErrorDescription = nil
+                if !records.isEmpty {
+                    self.finish(.success(records))
+                    return
+                }
+            } else if let error {
+                // 页面切换/重定向期间执行脚本可能被取消，记录后等待下一轮。
+                self.lastScriptErrorDescription = error.localizedDescription
+            }
+
+            if self.attempts >= self.maximumAttempts {
+                if self.readValidJSON {
+                    self.finish(.success([]))
+                } else {
+                    let detail = self.lastScriptErrorDescription ?? "未能从官方页面取得数据。"
+                    self.finish(.failure("读取官方已购列表失败：\(detail)"))
+                }
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                    self?.pollExtraction(for: id)
+                }
+            }
+        }
+    }
+
+    /// 只读 DOM 中的已购作品链接、标题、封面和可见标记。
+    private static let extractorJavaScript = #"""
+    (() => {
+      const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+      const absolute = (value) => {
+        if (!value) return null;
+        try { return new URL(value, location.href).href; } catch (_) { return null; }
+      };
+      const isOfficial = (host) => {
+        const h = host.toLowerCase();
+        return h === 'dmm.com' || h.endsWith('.dmm.com') || h === 'dmm.co.jp' || h.endsWith('.dmm.co.jp');
+      };
+      const isProductLink = (href) => {
+        try {
+          const u = new URL(href);
+          if (!isOfficial(u.hostname)) return false;
+          const target = (u.pathname + u.search).toLowerCase();
+          if (target.includes('mylibrary') || target.includes('/service/login') || target.includes('age_check')) return false;
+          return target.includes('cid=') || target.includes('/cid/') || target.includes('/detail/') || target.includes('/content/');
+        } catch (_) { return false; }
+      };
+
+      const results = [];
+      const seen = new Set();
+      for (const anchor of Array.from(document.querySelectorAll('a[href]'))) {
+        const href = absolute(anchor.getAttribute('href'));
+        if (!href || !isProductLink(href)) continue;
+
+        const u = new URL(href);
+        const cidMatch = u.pathname.match(/cid[=\/]([^\/?]+)/i);
+        const key = (u.searchParams.get('cid') || (cidMatch ? cidMatch[1] : '') || href).toLowerCase();
+        if (seen.has(key)) continue;
+
+        const container = anchor.closest('li, article, [class*="item"], [class*="product"], [class*="content"], [class*="card"]');
+        const img = anchor.querySelector('img') || (container ? container.querySelector('img') : null);
+        const alt = clean(img ? (img.getAttribute('alt') || img.getAttribute('title')) : '');
+        let title = alt || clean(anchor.innerText || anchor.textContent) || clean(anchor.getAttribute('title'));
+        title = title.replace(/(購入済み|視聴する|詳細を見る|今すぐ見る|再生する)/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!title || title.length < 2) continue;
+        if (title.length > 240) title = title.slice(0, 240) + '…';
+
+        let image = '';
+        if (img) {
+          image = img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-original') || '';
+          if ((!image || image.startsWith('data:')) && img.getAttribute('srcset')) {
+            image = img.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
+          }
+          if (!image) {
+            const source = anchor.querySelector('source');
+            if (source && source.getAttribute('srcset')) image = source.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
+          }
+        }
+        if (!image) {
+          const style = (container ? container.querySelector('[style*="background-image"]') : null) || (anchor.getAttribute('style') ? anchor : null);
+          if (style) {
+            const bg = style.getAttribute('style') || '';
+            const match = bg.match(/url\(["']?([^"')]+)["']?\)/i);
+            if (match) image = match[1];
+          }
+        }
+        image = absolute(image) || '';
+
+        const nearby = container ? clean(container.innerText || container.textContent) : '';
+        const probe = (alt + ' ' + clean(anchor.innerText || anchor.textContent) + ' ' + nearby).slice(0, 1500);
+        const badgeMatch = probe.match(/(?:^|[^A-Za-z])(UHQ|FHD|UHD|4K|HD|HQ|VR)(?:[^A-Za-z]|$)/i);
+        const minutesMatch = probe.match(/(\d{1,3})\s*分/);
+        const category = /gravure|グラビア|写真/i.test(href + ' ' + probe) ? 'gravure' : 'video';
+
+        seen.add(key);
+        results.push({
+          title: title,
+          url: href,
+          image: image,
+          badge: badgeMatch ? badgeMatch[1].toUpperCase() : '',
+          category: category,
+          runtimeMinutes: minutesMatch ? parseInt(minutesMatch[1], 10) : 0
+        });
+        if (results.length >= 200) break;
+      }
+      return JSON.stringify(results);
+    })()
+    """#
+}
+
+extension LibraryPageLoader: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        let id = loadID
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            self?.pollExtraction(for: id)
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: Error
+    ) {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+        finish(.failure("无法打开官方已购列表：\(error.localizedDescription)"))
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+        finish(.failure("读取官方已购列表失败：\(error.localizedDescription)"))
+    }
+}

@@ -1,15 +1,9 @@
 import SwiftUI
 
 struct RootView: View {
+    @StateObject private var store = LibraryStore()
+    @State private var selectedTab: AppTab = .purchased
     @AppStorage("selectedService") private var selectedServiceRaw = "dmm"
-    @StateObject private var browser: DMMBrowserController
-    @State private var selectedTab: AppTab = .browse
-
-    init() {
-        let stored = UserDefaults.standard.string(forKey: "selectedService") ?? "dmm"
-        let service = DMMService(rawValue: stored) ?? .dmm
-        _browser = StateObject(wrappedValue: DMMBrowserController(homeURL: service.homeURL))
-    }
 
     private var selectedService: DMMService {
         DMMService(rawValue: selectedServiceRaw) ?? .dmm
@@ -21,13 +15,17 @@ struct RootView: View {
 
             Group {
                 switch selectedTab {
-                case .browse:
+                case .purchased:
                     NavigationStack {
-                        BrowserScreen(browser: browser)
+                        PurchasedView()
+                    }
+                case .downloads:
+                    NavigationStack {
+                        DownloadsView()
                     }
                 case .settings:
                     NavigationStack {
-                        SettingsScreen(browser: browser)
+                        SettingsView()
                     }
                 }
             }
@@ -36,9 +34,14 @@ struct RootView: View {
                 AppTabBar(selection: $selectedTab)
             }
         }
+        .environmentObject(store)
+        .preferredColorScheme(.light)
+        .task {
+            store.prepare(service: selectedService)
+        }
         .onChange(of: selectedServiceRaw) { _, newValue in
-            guard let service = DMMService(rawValue: newValue) else { return }
-            browser.openService(service)
+            let service = DMMService(rawValue: newValue) ?? .dmm
+            store.prepare(service: service)
         }
     }
 }

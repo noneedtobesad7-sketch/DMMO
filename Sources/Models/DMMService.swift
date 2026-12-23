@@ -1,7 +1,7 @@
 import Foundation
 
 /// The official DMM group sites that DMMO is allowed to display at top level.
-enum DMMService: String, CaseIterable, Identifiable {
+enum DMMService: String, CaseIterable, Identifiable, Hashable {
     case dmm
     case fanza
 
@@ -32,6 +32,16 @@ enum DMMService: String, CaseIterable, Identifiable {
             return URL(string: "https://accounts.dmm.com/service/login/password/")!
         case .fanza:
             return URL(string: "https://accounts.dmm.co.jp/service/login/password/")!
+        }
+    }
+
+    /// 官方「已购商品」页面。只用于登录后读取页面本身展示的元数据。
+    var libraryURL: URL {
+        switch self {
+        case .dmm:
+            return URL(string: "https://www.dmm.com/digital/-/mylibrary/=/page=1/")!
+        case .fanza:
+            return URL(string: "https://www.dmm.co.jp/digital/-/mylibrary/=/page=1/")!
         }
     }
 
