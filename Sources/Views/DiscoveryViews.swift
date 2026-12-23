@@ -8,6 +8,7 @@ struct RecommendationsView: View {
         DiscoveryFeedScreen(
             title: L10n.t("推荐"),
             subtitle: L10n.t("和你喜好相似的人正在看的商品"),
+            feed: .recommendations,
             state: discovery.recommendations,
             loadingText: L10n.t("正在读取官方推荐…"),
             refreshLabel: L10n.t("刷新推荐"),
@@ -31,6 +32,7 @@ struct RankingView: View {
         DiscoveryFeedScreen(
             title: L10n.t("排行"),
             subtitle: L10n.t("FANZA 视频实时热销排行 · 前 40 名"),
+            feed: .ranking,
             state: discovery.ranking,
             loadingText: L10n.t("正在读取官方排行…"),
             refreshLabel: L10n.t("刷新排行"),
@@ -49,12 +51,14 @@ struct RankingView: View {
 private struct DiscoveryFeedScreen: View {
     let title: String
     let subtitle: String
+    let feed: DiscoveryKind
     let state: DiscoveryFeedState
     let loadingText: String
     let refreshLabel: String
     let onRefresh: () -> Void
     let onOpen: (URL) -> Void
     @State private var selectedService: DMMService = .fanza
+    @State private var morePage: OfficialItemPage?
 
     var body: some View {
         ScrollView {
@@ -93,6 +97,9 @@ private struct DiscoveryFeedScreen: View {
             }
         }
         .appNavigationBar()
+        .fullScreenCover(item: $morePage) { page in
+            DMMWebScreen(title: L10n.t("查看更多"), url: page.url)
+        }
     }
 
     private var serviceTabs: some View {
@@ -153,6 +160,21 @@ private struct DiscoveryFeedScreen: View {
                             .frame(height: 0.5)
                             .padding(.leading, 16)
                     }
+                    Button {
+                        morePage = OfficialItemPage(url: moreURL)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(L10n.t("查看更多"))
+                                .font(.system(size: 16, weight: .semibold))
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .foregroundStyle(Color.appBlue)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(Color.sectionBackground)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -178,6 +200,19 @@ private struct DiscoveryFeedScreen: View {
             }
             .padding(.horizontal, 28)
             .padding(.top, 48)
+        }
+    }
+
+    private var moreURL: URL {
+        switch (feed, selectedService) {
+        case (.ranking, .dmm):
+            return URL(string: "https://tv.dmm.com/vod/ranking/")!
+        case (.ranking, .fanza):
+            return URL(string: "https://video.dmm.co.jp/av/ranking/?term=realtime")!
+        case (.recommendations, .dmm):
+            return URL(string: "https://tv.dmm.com/vod/")!
+        default:
+            return URL(string: "https://video.dmm.co.jp/av/list/?sort=recommended")!
         }
     }
 }
