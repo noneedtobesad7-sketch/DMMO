@@ -12,17 +12,21 @@ struct RootView: View {
 
             Group {
                 switch selectedTab {
-                case .purchased:
+                case .ranking:
                     NavigationStack {
-                        PurchasedView()
+                        RankingView()
                     }
                 case .recommendations:
                     NavigationStack {
                         RecommendationsView()
                     }
-                case .ranking:
+                case .purchased:
                     NavigationStack {
-                        RankingView()
+                        PurchasedView()
+                    }
+                case .downloads:
+                    NavigationStack {
+                        DownloadsView()
                     }
                 case .settings:
                     NavigationStack {

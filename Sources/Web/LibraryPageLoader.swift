@@ -219,7 +219,7 @@ final class LibraryPageLoader: NSObject {
         const image = content.packageImage && (content.packageImage.largeUrl || content.packageImage.mediumUrl);
         return {
           title: title,
-          url: 'https://video.dmm.co.jp/' + pathFor(content) + '/content/?id=' + encodeURIComponent(id),
+          url: 'https://video.dmm.co.jp/mylibrary/content/?id=' + encodeURIComponent(id),
           image: image || '',
           badge: qualityBadge(item.highestQualityGroup),
           category: 'video',
