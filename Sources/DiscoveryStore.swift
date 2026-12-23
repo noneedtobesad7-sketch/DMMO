@@ -123,7 +123,8 @@ final class DiscoveryStore: ObservableObject {
                 sourceService: .fanza,
                 priceYen: record.priceYen,
                 hasMultiplePrices: record.hasMultiplePrices ?? false,
-                rank: kind == .ranking ? record.rank : nil
+                rank: kind == .ranking ? record.rank : nil,
+                cropRightHalf: kind == .ranking
             )
         }
     }
