@@ -4,6 +4,7 @@ import SwiftUI
 struct DMMWebScreen: View {
     let title: String
     let closesOnLoginSuccess: Bool
+    let allowsTranslation: Bool
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var browser: DMMBrowserController
@@ -13,10 +14,12 @@ struct DMMWebScreen: View {
         url: URL,
         closesOnLoginSuccess: Bool = false,
         autoConfirmsAdultGravure: Bool = false,
-        savedAccount: SavedDMMAccount? = nil
+        savedAccount: SavedDMMAccount? = nil,
+        allowsTranslation: Bool = true
     ) {
         self.title = title
         self.closesOnLoginSuccess = closesOnLoginSuccess
+        self.allowsTranslation = allowsTranslation
         _browser = StateObject(wrappedValue: DMMBrowserController(
             homeURL: url,
             detectsLoginSuccess: closesOnLoginSuccess,
@@ -39,6 +42,19 @@ struct DMMWebScreen: View {
                     }
                 }
             }
+            .overlay(alignment: .bottom) {
+                if let message = browser.translationMessage {
+                    Text(message)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Capsule().fill(Color.black.opacity(0.78)))
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 18)
+                }
+            }
             .overlay(alignment: .top) {
                 if browser.isLoading {
                     ProgressView(value: browser.progress)
@@ -57,7 +73,18 @@ struct DMMWebScreen: View {
                     .font(.system(size: 16, weight: .semibold))
                 }
 
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    if allowsTranslation {
+                        Button {
+                            browser.translateVisiblePage()
+                        } label: {
+                            Text(browser.isTranslating ? L10n.t("翻译中…") : L10n.t("翻译"))
+                                .font(.system(size: 15, weight: .semibold))
+                        }
+                        .disabled(browser.isTranslating)
+                        .accessibilityLabel(L10n.t("将官方网页翻译为简体中文"))
+                    }
+
                     Button {
                         browser.reload()
                     } label: {

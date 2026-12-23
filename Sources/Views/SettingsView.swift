@@ -201,7 +201,8 @@ struct SettingsView: View {
                     title: L10n.t("登录 DMM 账号"),
                     url: selectedService.loginURL,
                     closesOnLoginSuccess: true,
-                    savedAccount: AccountVault.load()
+                    savedAccount: AccountVault.load(),
+                    allowsTranslation: false
                 )
             case .officialSite:
                 DMMWebScreen(

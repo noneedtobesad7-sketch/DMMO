@@ -16,6 +16,8 @@ final class DMMBrowserController: NSObject, ObservableObject {
     @Published private(set) var currentURL: URL?
     @Published private(set) var errorMessage: String?
     @Published private(set) var loginSucceeded = false
+    @Published private(set) var isTranslating = false
+    @Published private(set) var translationMessage: String?
 
     private var homeURL: URL
     private var cancellables = Set<AnyCancellable>()
@@ -152,6 +154,54 @@ final class DMMBrowserController: NSObject, ObservableObject {
         }
     }
 
+    /// 仅翻译当前官方网页的可见文字（日文→简体中文）。凭据输入框、脚本与样式不参与。
+    /// 点击按钮时才提取文本并发给翻译服务；不会在后台自动上传页面内容。
+    func translateVisiblePage() {
+        guard !isTranslating else { return }
+        isTranslating = true
+        translationMessage = nil
+        webView.evaluateJavaScript(Self.extractTranslatableTextJavaScript) { [weak self] value, _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                guard let texts = value as? [String], !texts.isEmpty else {
+                    self.isTranslating = false
+                    self.translationMessage = L10n.t("当前页面没有可翻译的可见文字。")
+                    return
+                }
+                let capped = Array(texts.prefix(80))
+                var translations: [String: String] = [:]
+                do {
+                    for text in capped {
+                        let translated = try await Self.translateJapaneseText(text)
+                        if !translated.isEmpty { translations[text] = translated }
+                    }
+                } catch {
+                    // 单条失败仍应用已取得的结果；全部失败时给出可读提示。
+                }
+                guard !translations.isEmpty else {
+                    self.isTranslating = false
+                    self.translationMessage = L10n.t("翻译服务暂时不可用，请检查网络后重试。")
+                    return
+                }
+                guard let data = try? JSONSerialization.data(withJSONObject: translations),
+                      let mapping = String(data: data, encoding: .utf8) else {
+                    self.isTranslating = false
+                    self.translationMessage = L10n.t("翻译服务暂时不可用，请检查网络后重试。")
+                    return
+                }
+                self.webView.evaluateJavaScript("window.__dmmoApplyTranslations(\(mapping));") { [weak self] _, _ in
+                    Task { @MainActor [weak self] in
+                        self?.isTranslating = false
+                        self?.translationMessage = L10n.t(
+                            "已将 \(translations.count) 段日文翻译为简体中文。",
+                            "\(translations.count) 個の日本語テキストを簡体字中国語に翻訳しました。"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     /// Removes DMM session cookies and all other website data, then returns home.
     func clearWebsiteData(completion: (() -> Void)? = nil) {
         let store = webView.configuration.websiteDataStore
@@ -242,6 +292,70 @@ private extension DMMBrowserController {
           fill();
         })();
         """
+    }
+
+    static let extractTranslatableTextJavaScript = """
+    (() => {
+      window.__dmmoApplyTranslations = (map) => {
+        const nodes = window.__dmmoTextNodes || [];
+        for (const node of nodes) {
+          const raw = node.nodeValue || '';
+          const key = raw.trim();
+          const translated = map[key];
+          if (!translated) continue;
+          const start = raw.indexOf(key);
+          if (start >= 0) node.nodeValue = raw.slice(0, start) + translated + raw.slice(start + key.length);
+        }
+        window.__dmmoTextNodes = [];
+      };
+      if (!document.body) return [];
+      const nodes = [];
+      const seen = new Set();
+      const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION', 'CODE', 'PRE']);
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const text = (node.nodeValue || '').trim();
+        if (text.length < 2 || text.length > 180 || seen.has(text)) continue;
+        const parent = node.parentElement;
+        if (!parent || skip.has(parent.tagName)) continue;
+        const style = getComputedStyle(parent);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
+        const rect = parent.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        seen.add(text);
+        nodes.push(node);
+      }
+      window.__dmmoTextNodes = nodes;
+      return Array.from(seen).slice(0, 80);
+    })();
+    """
+
+    static func translateJapaneseText(_ text: String) async throws -> String {
+        var components = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
+        components.queryItems = [
+            URLQueryItem(name: "client", value: "gtx"),
+            URLQueryItem(name: "sl", value: "auto"),
+            URLQueryItem(name: "tl", value: "zh-CN"),
+            URLQueryItem(name: "dt", value: "t"),
+            URLQueryItem(name: "q", value: text)
+        ]
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        let json = try JSONSerialization.jsonObject(with: data)
+        guard let root = json as? [Any],
+              let segments = root.first as? [Any]
+        else { throw URLError(.cannotParseResponse) }
+        var output = ""
+        for case let segment as [Any] in segments {
+            if let piece = segment.first as? String { output += piece }
+        }
+        return output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
