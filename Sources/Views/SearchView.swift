@@ -4,7 +4,7 @@ import SwiftUI
 /// 保留网页完整的关键词、类别、演员、厂商、系列与促销标签筛选。
 struct SearchView: View {
     @AppStorage("preferredOfficialSite") private var selectedServiceRaw = "dmm"
-    @StateObject private var browser = DMMBrowserController(homeURL: URL(string: "https://tv.dmm.com/vod/list/")!)
+    @StateObject private var browser = DMMBrowserController(homeURL: URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!)
     @State private var didAppear = false
 
     private var selectedService: DMMService {
@@ -13,7 +13,7 @@ struct SearchView: View {
 
     private var searchURL: URL {
         selectedService == .dmm
-            ? URL(string: "https://tv.dmm.com/vod/list/")!
+            ? URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!
             : URL(string: "https://video.dmm.co.jp/av/list/")!
     }
 

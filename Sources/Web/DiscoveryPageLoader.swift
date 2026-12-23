@@ -94,12 +94,13 @@ final class DiscoveryPageLoader: NSObject {
             ]
         case .dmmRanking:
             return [
-                URL(string: "https://tv.dmm.com/vod/ranking/")!,
-                URL(string: "https://tv.dmm.com/vod/restrict/ranking/")!
+                // 「その他♡ → グラビア」成人向分区；普通 DMM TV 首页不是用户要的内容。
+                URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!,
+                URL(string: "https://tv.dmm.com/vod/ranking/?id=age-check-gravure")!
             ]
         case .dmmRecommendations:
             return [
-                URL(string: "https://tv.dmm.com/vod/")!
+                URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!
             ]
         }
     }

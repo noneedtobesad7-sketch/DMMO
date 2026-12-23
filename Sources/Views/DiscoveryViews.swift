@@ -88,12 +88,23 @@ private struct DiscoveryFeedScreen: View {
             }
 
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button(action: onRefresh) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
+                HStack(spacing: 16) {
+                    Button {
+                        morePage = OfficialItemPage(url: moreURL)
+                    } label: {
+                        Text(L10n.t("查看更多"))
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .accessibilityHint(L10n.t("打开当前来源的官方完整页面"))
+
+                    Button(action: onRefresh) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .accessibilityLabel(refreshLabel)
                 }
-                .accessibilityLabel(refreshLabel)
             }
         }
         .appNavigationBar()
@@ -160,21 +171,6 @@ private struct DiscoveryFeedScreen: View {
                             .frame(height: 0.5)
                             .padding(.leading, 16)
                     }
-                    Button {
-                        morePage = OfficialItemPage(url: moreURL)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(L10n.t("查看更多"))
-                                .font(.system(size: 16, weight: .semibold))
-                            Image(systemName: "arrow.up.right")
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        .foregroundStyle(Color.appBlue)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(Color.sectionBackground)
-                    }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -206,11 +202,11 @@ private struct DiscoveryFeedScreen: View {
     private var moreURL: URL {
         switch (feed, selectedService) {
         case (.ranking, .dmm):
-            return URL(string: "https://tv.dmm.com/vod/ranking/")!
+            return URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!
         case (.ranking, .fanza):
             return URL(string: "https://video.dmm.co.jp/av/ranking/?term=realtime")!
         case (.recommendations, .dmm):
-            return URL(string: "https://tv.dmm.com/vod/")!
+            return URL(string: "https://tv.dmm.com/vod/?id=age-check-gravure")!
         default:
             return URL(string: "https://video.dmm.co.jp/av/list/?sort=recommended")!
         }
