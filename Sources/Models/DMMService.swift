@@ -2,8 +2,8 @@ import Foundation
 
 /// The official DMM group sites that DMMO is allowed to display at top level.
 enum DMMService: String, CaseIterable, Identifiable, Hashable {
-    case fanza
     case dmm
+    case fanza
 
     var id: String { rawValue }
 
@@ -14,10 +14,6 @@ enum DMMService: String, CaseIterable, Identifiable, Hashable {
         case .fanza:
             return "FANZA"
         }
-    }
-
-    var other: DMMService {
-        self == .dmm ? .fanza : .dmm
     }
 
     var homeURL: URL {
@@ -39,23 +35,14 @@ enum DMMService: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// 官方「已购商品」页面（兼容新旧手机版路径）。只读页面本身展示的元数据。
+    /// 官方「已购商品」页面。FANZA 视频已迁到新版 video.dmm.co.jp；
+    /// 旧 www.dmm.co.jp 的 digital mylibrary search 路由是搜索/推荐页，不能当已购列表。
     var libraryURL: URL {
-        libraryURLs[0]
-    }
-
-    var libraryURLs: [URL] {
         switch self {
         case .dmm:
-            return [
-                URL(string: "https://www.dmm.com/digital/-/mylibrary/=/page=1/")!,
-                URL(string: "https://www.dmm.com/digital/-/mylibrary/search/")!
-            ]
+            return URL(string: "https://www.dmm.com/digital/-/mylibrary/=/page=1/")!
         case .fanza:
-            return [
-                URL(string: "https://www.dmm.co.jp/digital/-/mylibrary/search/")!,
-                URL(string: "https://www.dmm.co.jp/digital/-/mylibrary/=/page=1/")!
-            ]
+            return URL(string: "https://video.dmm.co.jp/mylibrary/")!
         }
     }
 

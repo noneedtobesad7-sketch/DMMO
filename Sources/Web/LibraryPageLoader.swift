@@ -48,7 +48,7 @@ final class LibraryPageLoader: NSObject {
 
         let newID = UUID()
         loadID = newID
-        candidateURLs = service.libraryURLs
+        candidateURLs = [service.libraryURL]
         candidateIndex = 0
         attempts = 0
         readValidJSON = false
@@ -77,7 +77,7 @@ final class LibraryPageLoader: NSObject {
         webView.load(URLRequest(url: candidateURLs[candidateIndex]))
     }
 
-    /// 一个候选路径为空或失败时，再试同一站点的下一条官方路径。
+    /// 当前候选没有可用结果时继续下一条；新站点只使用经过确认的已购页面 URL。
     private func tryNextCandidate(after result: LibraryFetchResult, for id: UUID) {
         guard loadID == id, completion != nil else { return }
         candidateIndex += 1
@@ -183,9 +183,29 @@ final class LibraryPageLoader: NSObject {
         } catch (_) { return false; }
       };
 
+      // 官方前端确实会展示这些推荐架标题。只读取已购区，不能把推荐商品当购买记录。
+      const recommendationPattern = /あなたと好みが似た人が見ている商品|あなたにおすすめの|おすすめ(商品|最新作|準新作|予約商品)|この商品を買った人は|最近チェックした商品|関連商品/;
+      const negativeRoots = [];
+      const headingNodes = document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"], [class*="title"], [class*="heading"]');
+      for (const heading of Array.from(headingNodes)) {
+        if (heading.closest('a[href]')) continue;
+        const headingText = clean(heading.textContent);
+        if (!headingText || headingText.length > 100 || !recommendationPattern.test(headingText)) continue;
+        let root = heading.parentElement;
+        for (let depth = 0; root && depth < 7 && root !== document.body; depth += 1, root = root.parentElement) {
+          const links = Array.from(root.querySelectorAll('a[href]'));
+          const productCount = links.filter((link) => isProductLink(absolute(link.getAttribute('href')))).length;
+          if (productCount >= 2) {
+            negativeRoots.push(root);
+            break;
+          }
+        }
+      }
+
       const results = [];
       const seen = new Set();
       for (const anchor of Array.from(document.querySelectorAll('a[href]'))) {
+        if (negativeRoots.some((root) => root.contains(anchor))) continue;
         const href = absolute(anchor.getAttribute('href'));
         if (!href || !isProductLink(href)) continue;
 

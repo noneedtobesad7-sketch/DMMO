@@ -153,12 +153,12 @@ struct PurchasedView: View {
                 tint: Color.textSecondary
             )
 
-        case .loading(let service):
+        case .loading:
             HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
                     .tint(Color.appBlue)
-                Text("正在读取 \(service.displayName) 官方已购列表…")
+                Text("正在同时读取 DMM.com 与 FANZA 官方已购列表…")
                     .font(.system(size: 13))
                     .foregroundStyle(Color.textSecondary)
                 Spacer(minLength: 0)
@@ -167,21 +167,23 @@ struct PurchasedView: View {
             .padding(.vertical, 10)
             .background(Color.sectionBackground)
 
-        case .official(let service, let count):
-            bannerRow(
-                icon: "checkmark.circle.fill",
-                text: "已读取 \(service.displayName) 官方已购列表：\(count) 件。点击作品将打开官方页面。",
-                tint: Color.appBlue
-            )
+        case .official(let dmmCount, let fanzaCount, let notice):
+            let summary = "已同时检查官方已购列表：DMM.com \(dmmCount) 件 · FANZA \(fanzaCount) 件。点击作品将打开对应官方页面。"
+            if let notice {
+                bannerRow(
+                    icon: "exclamationmark.triangle.fill",
+                    text: summary + "\n" + notice,
+                    tint: Color.orange
+                )
+            } else {
+                bannerRow(
+                    icon: "checkmark.circle.fill",
+                    text: summary,
+                    tint: Color.appBlue
+                )
+            }
 
-        case .empty(let service):
-            bannerRow(
-                icon: "tray",
-                text: "已连接 \(service.displayName) 官方已购列表，但未找到作品。可在设置中打开官方网页核对页面。",
-                tint: Color.textSecondary
-            )
-
-        case .failure(let service, let message):
+        case .failure(let message):
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Color.orange)
@@ -191,7 +193,7 @@ struct PurchasedView: View {
                         .foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("重试") {
-                        store.syncPurchased(service: service)
+                        store.syncPurchased()
                     }
                     .font(.system(size: 13, weight: .semibold))
                 }

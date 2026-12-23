@@ -15,7 +15,7 @@ struct SettingsView: View {
     @AppStorage("wifiOnlyStreaming") private var wifiOnlyStreaming = true
     @AppStorage("wifiOnlyDownload") private var wifiOnlyDownload = true
     @AppStorage("playbackBehavior") private var playbackBehavior = "每次询问"
-    @AppStorage("selectedService") private var selectedServiceRaw = "fanza"
+    @AppStorage("preferredOfficialSite") private var selectedServiceRaw = "dmm"
     @EnvironmentObject private var store: LibraryStore
 
     @State private var showResetAlert = false
@@ -23,7 +23,7 @@ struct SettingsView: View {
     @State private var activeWebSheet: WebSheet?
 
     private var selectedService: DMMService {
-        DMMService(rawValue: selectedServiceRaw) ?? .fanza
+        DMMService(rawValue: selectedServiceRaw) ?? .dmm
     }
 
     var body: some View {
@@ -49,7 +49,7 @@ struct SettingsView: View {
                 } label: {
                     actionRow(
                         title: "打开 DMM 官方网页",
-                        subtitle: "在官方页面查看已购等账号内容"
+                        subtitle: "查看当前站点的官方已购页面"
                     )
                 }
                 .buttonStyle(.plain)
@@ -58,7 +58,7 @@ struct SettingsView: View {
                 separator
 
                 Button {
-                    store.syncPurchased(service: selectedService)
+                    store.syncPurchased()
                 } label: {
                     actionRow(
                         title: "刷新已购列表",
@@ -72,7 +72,7 @@ struct SettingsView: View {
 
                 officialSitePicker
 
-                footnote("登录在 DMM 官方页面完成，DMMO 不读取或自行保存账号密码。默认站点是 FANZA；登录返回后会自动读取已购列表，当前站点没有结果时会继续检查另一个站点，也可点「刷新已购列表」。未登录或读取失败时，已购页仍显示样本内容。封面、标题和作品的点击访问均来自 DMM 官方页面，真实播放由官方网页处理。")
+                footnote("登录在 DMM 官方页面完成，DMMO 不读取或自行保存账号密码。默认站点是 DMM.com。无论选哪边，登录返回后都会同时读取 DMM.com 与 FANZA 的官方已购列表；这里的「官方站点」只决定登录页和「打开 DMM 官方网页」进入哪一边。两边 Cookie 相互独立，若提示另一边未登录或需要年龄确认，请切换对应站点处理后再刷新。未登录或读取失败时，已购页仍显示样本内容。")
 
                 sectionHeader("基本设置")
 
@@ -173,13 +173,13 @@ struct SettingsView: View {
         }
         .fullScreenCover(item: $activeWebSheet, onDismiss: {
             // 登录完成或完成官方年龄确认后，刷新已购页。
-            store.syncPurchased(service: selectedService)
+            store.syncPurchased()
         }) { sheet in
             switch sheet {
             case .login:
                 DMMWebScreen(title: "登录 DMM 账号", url: selectedService.loginURL)
             case .officialSite:
-                DMMWebScreen(title: "DMM 官方网页", url: selectedService.homeURL)
+                DMMWebScreen(title: "DMM 官方已购", url: selectedService.libraryURL)
             }
         }
     }
@@ -198,7 +198,7 @@ struct SettingsView: View {
             .pickerStyle(.segmented)
             .tint(Color.appBlue)
 
-            Text("在「登录 DMM 账号」或「打开 DMM 官方网页」时使用。")
+            Text("只决定登录页和官方已购网页入口；已购页始终同时检查两边。")
                 .font(.system(size: 13))
                 .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
